@@ -1,0 +1,1769 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Yokohara Room — Grok (merged)</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#151413;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+#badge{position:fixed;right:10px;bottom:10px;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:20;font:600 12px/1.25 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:#f3f1ec;background:rgba(10,10,10,.62);padding:6px 9px;border-radius:6px;letter-spacing:.02em;pointer-events:none;white-space:nowrap;text-align:right}
+#badge small{display:block;font-weight:400;font-size:9.5px;opacity:.78;letter-spacing:.01em}
+#ui{position:fixed;left:10px;top:10px;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:15;font:12px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:#eee;background:rgba(10,10,10,.5);padding:8px 10px;border-radius:8px;max-width:300px}
+#ui b{font-weight:600}
+#ui .row{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+#ui button,#pad button{font:inherit;color:#eee;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:5px;padding:3px 8px;cursor:pointer}
+#ui button.on{background:rgba(255,220,160,.35)}
+#ui .hint{opacity:.75}
+#joy{position:fixed;left:24px;bottom:24px;width:110px;height:110px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);z-index:14;display:none;pointer-events:none}
+#joy i{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.25)}
+#pad{position:fixed;right:14px;bottom:56px;right:max(14px,env(safe-area-inset-right));z-index:16;display:none;grid-template-columns:44px 44px 44px;grid-template-rows:44px 44px;gap:5px}
+#pad button{width:44px;height:44px;padding:0;font-size:15px;background:rgba(20,20,20,.45);touch-action:none}
+#pad .u{grid-column:2;grid-row:1}#pad .l{grid-column:1;grid-row:2}#pad .d{grid-column:2;grid-row:2}#pad .r{grid-column:3;grid-row:2}
+@media (pointer:coarse){#pad{display:grid}}
+.clean #ui,.clean #joy,.clean #pad{display:none!important}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="badge">Grok · Grok Bot<small>merged from Claude Code + Codex</small></div>
+<div id="ui"><b>Yokohara Room</b> <span class="hint">· three.js recreation</span><br>
+<span class="hint" id="hint">Drag to look · WASD / arrows to walk · Space resumes tour · C clay</span>
+<div class="row"><button id="bTour">Pause tour</button><button id="bClay">Clay view</button></div></div>
+<div id="joy"><i></i></div>
+<div id="pad"><button class="u" data-key="w">▲</button><button class="l" data-key="a">◀</button><button class="d" data-key="s">▼</button><button class="r" data-key="d">▶</button></div>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// ------------------------------------------------------------------ params
+const Q = new URLSearchParams(location.search);
+const SHOT = Q.has('cam') ? 'CAM' : (Q.get('shot') || '').toUpperCase();
+const TQ = Q.has('t') ? parseFloat(Q.get('t')) : null;
+const CLEAN = Q.get('clean') === '1';
+const MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+const LOWQ = Q.get('q') === 'low' || (MOBILE && Q.get('q') !== 'high');
+const USE_AO = Q.get('ao') !== '0' && !LOWQ;
+const MSAA = Q.has('msaa') ? +Q.get('msaa') : 0; // MSAA on the half-float target halves fps here; FXAA after tone mapping instead
+const DBG = Q.get('dbg') === '1';
+if (CLEAN) document.body.classList.add('clean');
+window.__ready = false; window.__fps = 0;
+
+const V3 = THREE.Vector3, V2 = THREE.Vector2;
+let seed = 90210;
+function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+const R = (a, b) => a + (b - a) * rnd();
+const pick = a => a[Math.floor(rnd() * a.length)];
+
+// ------------------------------------------------------------------ renderer
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+const DPR = Math.min(window.devicePixelRatio || 1, LOWQ ? 1.25 : 1.5);
+renderer.setPixelRatio(DPR);
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = Q.has('ev') ? 0.9 * Math.pow(2, +Q.get('ev')) : 0.64; // round B: -0.5 EV
+document.body.appendChild(renderer.domElement);
+RectAreaLightUniformsLib.init();
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x181614);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.03, 30);
+camera.rotation.order = 'YXZ';
+
+// ------------------------------------------------------------------ textures
+function ctex(w, h, fn, opt = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); fn(g, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = opt.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+  if (opt.rep) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+function speckle(g, w, h, n, a, cols, s0 = 1, s1 = 2) {
+  for (let i = 0; i < n; i++) { g.globalAlpha = a * rnd(); g.fillStyle = pick(cols); const s = R(s0, s1); g.fillRect(rnd() * w, rnd() * h, s, s); }
+  g.globalAlpha = 1;
+}
+function blobs(g, w, h, n, r0, r1, col, a0, a1) {
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * w, y = rnd() * h, r = R(r0, r1);
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(${col},${R(a0, a1)})`); gr.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+}
+const T = {};
+T.wall = ctex(512, 512, (g, w, h) => {
+  g.fillStyle = '#c6c1b6'; g.fillRect(0, 0, w, h);
+  blobs(g, w, h, 40, 40, 160, '150,144,132', 0.02, 0.08);
+  blobs(g, w, h, 30, 30, 120, '220,216,208', 0.02, 0.07);
+  speckle(g, w, h, 9000, 0.12, ['#9a958b', '#e2ded6', '#b3ada1']);
+}, { rep: true });
+T.floor = ctex(512, 512, (g, w, h) => {
+  g.fillStyle = '#76716a'; g.fillRect(0, 0, w, h);
+  blobs(g, w, h, 50, 30, 140, '60,56,50', 0.03, 0.12);
+  speckle(g, w, h, 26000, 0.25, ['#5d5851', '#8f8a82', '#6a655d', '#a29d93']);
+}, { rep: true });
+function woodTex(base, dark, light, vertical) {
+  return ctex(512, 512, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) {
+      g.globalAlpha = R(0.04, 0.22); g.strokeStyle = rnd() < 0.6 ? dark : light; g.lineWidth = R(0.6, 3.5);
+      const y0 = rnd() * h, amp = R(1, 8), f = R(0.004, 0.02), ph = rnd() * 6;
+      g.beginPath();
+      for (let x = 0; x <= w; x += 8) { const y = y0 + Math.sin(x * f + ph) * amp; vertical ? g.lineTo(y, x) : g.lineTo(x, y); }
+      g.stroke();
+    }
+    g.globalAlpha = 1; speckle(g, w, h, 3000, 0.15, [dark, light]);
+  }, { rep: true });
+}
+T.woodL = woodTex('#a9916f', '#6f5b42', '#c6b292', false);
+T.woodD = woodTex('#4a2f1e', '#28170d', '#6a4630', false);
+T.door = woodTex('#5a3a26', '#2e1c10', '#7a5238', true);
+T.card = ctex(256, 256, (g, w, h) => {
+  g.fillStyle = '#a88459'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 40; i++) { g.globalAlpha = 0.05; g.fillStyle = '#6d5030'; g.fillRect(0, rnd() * h, w, R(1, 3)); }
+  speckle(g, w, h, 4000, 0.2, ['#8a6a44', '#c09c70']);
+}, { rep: true });
+// spine designs: R = tint mask (1 = book colour, 0 = paper white), G = brightness (text / bands)
+function spineTex(fn) { return ctex(64, 256, (g, w, h) => {
+  g.fillStyle = 'rgb(255,255,0)'; g.fillRect(0, 0, w, h); fn(g, w, h);
+  // wear: scuffs and faded edges (lower G = darker, R kept)
+  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,${Math.floor(R(150, 215))},0,${R(0.15, 0.4)})`; g.fillRect(rnd() * w, rnd() * h, R(1, 5), R(1, 8)); }
+  const fade = g.createLinearGradient(0, 0, w, 0); fade.addColorStop(0, 'rgba(255,170,0,0.35)'); fade.addColorStop(0.15, 'rgba(255,255,0,0)'); fade.addColorStop(0.85, 'rgba(255,255,0,0)'); fade.addColorStop(1, 'rgba(255,170,0,0.35)');
+  g.fillStyle = fade; g.fillRect(0, 0, w, h);
+}, { linear: true }); }
+const TXT = (g, x, y0, y1, w, col) => { g.fillStyle = col; for (let y = y0; y < y1; y += 11) if (rnd() < 0.8) g.fillRect(x, y, w * R(0.5, 1), 6); };
+T.spines = [
+  spineTex((g, w, h) => { // bunko: white title panel, publisher mark at foot
+    g.fillStyle = 'rgb(0,240,0)'; g.fillRect(6, 22, w - 12, 150); TXT(g, w * 0.32, 32, 160, w * 0.36, 'rgb(0,50,0)');
+    g.fillStyle = 'rgb(255,120,0)'; g.fillRect(0, h - 44, w, 3); g.fillStyle = 'rgb(0,230,0)'; g.fillRect(w * 0.3, h - 32, w * 0.4, 14);
+  }),
+  spineTex((g, w, h) => { // dark bands top/bottom, light title text
+    g.fillStyle = 'rgb(255,110,0)'; g.fillRect(0, 0, w, 26); g.fillRect(0, h - 30, w, 30);
+    g.fillStyle = 'rgb(0,235,0)'; for (let y = 42; y < 190; y += 12) if (rnd() < 0.75) g.fillRect(w * 0.34, y, w * 0.32 * R(0.5, 1), 6);
+    g.fillRect(w * 0.25, h - 22, w * 0.5, 8);
+  }),
+  spineTex((g, w, h) => { // white spine with coloured band and dark text
+    g.fillStyle = 'rgb(0,238,0)'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgb(255,255,0)'; g.fillRect(0, 14, w, 34); g.fillRect(0, h - 26, w, 18);
+    TXT(g, w * 0.3, 62, 200, w * 0.4, 'rgb(0,45,0)');
+  }),
+  spineTex((g, w, h) => { // hardback: gold rules and title block
+    g.fillStyle = 'rgb(255,200,0)'; g.fillRect(4, 18, w - 8, 2); g.fillRect(4, 60, w - 8, 2); g.fillRect(4, h - 30, w - 8, 2);
+    g.fillStyle = 'rgb(255,60,0)'; g.fillRect(8, 26, w - 16, 28);
+    g.fillStyle = 'rgb(0,210,0)'; for (let y = 31; y < 50; y += 9) g.fillRect(w * 0.25, y, w * 0.5 * R(0.5, 1), 4);
+    TXT(g, w * 0.38, 80, 180, w * 0.24, 'rgb(255,150,0)');
+  }),
+];
+T.binder = spineTex((g, w, h) => {
+  g.fillStyle = 'rgb(0,245,0)'; g.fillRect(10, 30, w - 20, 120);
+  g.fillStyle = 'rgb(0,90,0)'; for (let y = 45; y < 140; y += 14) g.fillRect(16, y, R(12, 30), 5);
+  g.fillStyle = 'rgb(255,60,0)'; g.beginPath(); g.arc(w / 2, h - 50, 9, 0, 7); g.fill();
+});
+T.keyLegend = ctex(32, 32, (g, w, h) => {
+  g.fillStyle = '#3a3c41'; g.fillRect(0, 0, w, h); g.fillStyle = '#26272b'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h); // lighter cap top, darker edge
+  g.fillStyle = '#c4c8ce'; g.fillRect(8, 7, 3, 12); g.fillRect(8, 7, 10, 3); g.fillRect(8, 13, 8, 2); // legend, upper-left
+});
+T.boxPrint = ctex(256, 128, (g, w, h) => { // printed shipping marks (transparent background)
+  g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(38,52,40,0.9)'; g.strokeStyle = 'rgba(38,52,40,0.9)'; g.lineWidth = 4;
+  for (const x of [24, 52]) { g.beginPath(); g.moveTo(x, 30); g.lineTo(x - 12, 48); g.lineTo(x + 12, 48); g.closePath(); g.fill(); g.fillRect(x - 4, 48, 8, 26); } // this way up
+  g.beginPath(); g.arc(104, 52, 18, Math.PI, 0); g.closePath(); g.fill(); g.fillRect(102, 52, 4, 24);   // keep dry
+  g.beginPath(); g.moveTo(140, 34); g.lineTo(164, 34); g.lineTo(156, 56); g.lineTo(148, 56); g.closePath(); g.stroke(); g.fillRect(150, 56, 4, 16); // fragile glass
+  g.font = 'bold 22px Arial,sans-serif'; g.fillText('ワレモノ注意', 12, 108); g.font = 'bold 16px Arial'; g.fillText('100', 196, 52);
+  g.strokeRect(186, 30, 50, 30);
+}, {});
+T.flute = ctex(64, 8, (g, w, h) => { g.fillStyle = '#b8966a'; g.fillRect(0, 0, w, h); g.fillStyle = '#6e5232'; for (let x = 0; x < w; x += 8) { g.beginPath(); g.arc(x + 4, h / 2, 3, 0, 7); g.fill(); } g.fillStyle = '#c8a87a'; g.fillRect(0, 0, w, 1); g.fillRect(0, h - 1, w, 1); }, { rep: true });
+T.flute.repeat.set(8, 1);
+T.ruled = ctex(128, 180, (g, w, h) => { g.fillStyle = '#ece8dc'; g.fillRect(0, 0, w, h); g.fillStyle = '#9fb4c8'; for (let y = 22; y < h - 6; y += 8) g.fillRect(6, y, w - 12, 1); g.fillStyle = '#c89a9a'; g.fillRect(16, 0, 1, h); g.fillStyle = '#3a3d48'; for (let y = 30; y < 110; y += 8) if (rnd() < 0.8) g.fillRect(20, y - 4, R(30, 95), 1.5); });
+T.frostL = ctex(512, 512, (g, w, h) => {
+  g.fillStyle = '#e6e6e2'; g.fillRect(0, 0, w, h);
+  blobs(g, w, h, 26, 40, 120, '120,122,118', 0.25, 0.5);   // big soft tree-shadow blotches
+  blobs(g, w, h, 60, 14, 46, '95,98,94', 0.2, 0.45);
+  blobs(g, w, h, 30, 30, 90, '255,255,250', 0.2, 0.45);
+  speckle(g, w, h, 9000, 0.12, ['#ffffff', '#b8b8b4']);   // obscure-glass grain
+});
+T.frost = ctex(512, 512, (g, w, h) => {
+  g.fillStyle = '#efefec'; g.fillRect(0, 0, w, h);
+  blobs(g, w, h, 90, 20, 90, '110,110,106', 0.2, 0.55);
+  blobs(g, w, h * 0.6, 40, 10, 50, '120,122,118', 0.15, 0.4);
+  blobs(g, w, h, 40, 30, 120, '255,255,252', 0.2, 0.5);
+  speckle(g, w, h, 6000, 0.08, ['#ffffff', '#c8c8c4']);
+});
+T.ui = ctex(512, 300, (g, w, h) => {
+  g.fillStyle = '#1b1d21'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#2b2e34'; g.fillRect(0, 0, w, 12);
+  g.fillStyle = '#5a5e66'; for (let x = 6; x < 200; x += 28) g.fillRect(x, 3, 18, 5);
+  g.fillStyle = '#3b3f46'; g.fillRect(4, 16, 300, 196);
+  g.fillStyle = '#d8d8d8'; g.fillRect(110, 50, 70, 120); g.fillRect(95, 70, 100, 40); g.fillRect(128, 30, 34, 26);
+  g.fillStyle = '#a9a9a9'; g.fillRect(180, 50, 14, 120); g.fillRect(118, 170, 22, 30); g.fillRect(152, 170, 22, 30);
+  g.strokeStyle = '#e0a040'; g.lineWidth = 1.5; g.strokeRect(90, 26, 112, 178);
+  g.strokeStyle = '#55595f'; g.lineWidth = 1;
+  for (let i = 0; i < 10; i++) { g.beginPath(); g.moveTo(4, 120 + i * 9); g.lineTo(304, 100 + i * 12); g.stroke(); }
+  g.fillStyle = '#25282d'; g.fillRect(310, 16, 198, 280);
+  for (let i = 0; i < 29; i++) { g.fillStyle = rnd() < 0.12 ? '#4a7fd0' : (rnd() < 0.5 ? '#8a8f98' : '#61666e'); g.fillRect(318 + (i % 4 === 0 ? 0 : 10), 22 + i * 9.4, R(30, 150), 3); }
+  g.fillStyle = '#25282d'; g.fillRect(4, 216, 300, 80);
+  for (let i = 0; i < 5; i++) { g.fillStyle = '#4a4e56'; g.fillRect(10 + i * 58, 226, 50, 36); g.fillStyle = '#c9c9c9'; g.fillRect(24 + i * 58, 232, 20, 24); }
+  g.fillStyle = '#3f7ad6'; g.fillRect(4, 280, 120, 3);
+});
+T.ui2 = ctex(256, 160, (g, w, h) => {
+  g.fillStyle = '#121418'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1e2127'; g.fillRect(0, 0, 70, h);
+  for (let i = 0; i < 14; i++) { g.fillStyle = '#3a3e46'; g.fillRect(8, 8 + i * 10, R(20, 55), 3); }
+  for (let i = 0; i < 12; i++) { g.fillStyle = rnd() < 0.2 ? '#5a8ad0' : '#4a4f58'; g.fillRect(80, 10 + i * 12, R(60, 160), 3); }
+});
+T.static = ctex(256, 362, (g, w, h) => {
+  g.fillStyle = '#ecebe6'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#151515'; g.font = 'bold 44px "Arial Narrow","Helvetica Neue",Arial,sans-serif'; g.textAlign = 'center';
+  g.fillText('STATIC LINE', w / 2, 56);
+  g.font = 'bold 15px Arial,sans-serif'; g.fillText('LIVE 2009', w / 2, 78);
+  g.fillStyle = '#2a2a2a'; g.fillRect(18, 90, w - 36, 160);
+  blobs(g, w, 250, 14, 10, 40, '120,120,120', 0.3, 0.6);
+  g.fillStyle = '#0c0c0c'; g.fillRect(40, 180, 40, 70); g.fillRect(150, 160, 60, 90); g.fillStyle = '#6a6a6a'; g.fillRect(100, 190, 30, 60);
+  g.fillStyle = '#ecebe6'; g.fillRect(0, 250, w, 4);
+  g.fillStyle = '#222'; g.font = '12px Arial,sans-serif'; g.fillText('— 渋谷 ライブハウス —', w / 2, 276);
+  g.font = 'bold 26px Arial,sans-serif'; g.fillText('2009.11.14 SAT', w / 2, 314);
+  g.font = '10px Arial,sans-serif'; g.fillText('OPEN 18:00 / START 18:30', w / 2, 336);
+});
+T.night = ctex(256, 360, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0e1a33'); gr.addColorStop(0.55, '#243a66'); gr.addColorStop(0.7, '#c06a3a'); gr.addColorStop(0.72, '#1a1a22'); gr.addColorStop(1, '#0a0a10');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#d8c070'; g.lineWidth = 3; g.beginPath(); g.moveTo(w * 0.5, h * 0.72); g.lineTo(w * 0.15, h); g.moveTo(w * 0.52, h * 0.72); g.lineTo(w * 0.95, h); g.stroke();
+  g.fillStyle = '#f0f0f0'; g.font = 'bold 38px "Arial Narrow",Arial,sans-serif'; g.textAlign = 'left';
+  g.fillText('NIGHT', 18, 52); g.fillText('MARGIN', 18, 92);
+  g.fillStyle = '#ffb060'; for (let i = 0; i < 20; i++) g.fillRect(rnd() * w, h * 0.66 + rnd() * 10, 2, 2);
+});
+T.unit = ctex(512, 384, (g, w, h) => {
+  g.fillStyle = '#1b2b58'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#26407a'; g.fillRect(0, h * 0.78, w, h * 0.22);
+  g.fillStyle = '#f2f2f2'; g.font = 'bold 84px "Arial Black",Arial,sans-serif'; g.textAlign = 'left';
+  g.fillText('UNIT-04', 24, 110);
+  g.font = 'bold 18px Arial,sans-serif'; g.fillText('PROTOTYPE ARMORED FRAME', 28, 146);
+  g.font = '15px Arial,sans-serif'; g.fillText('1/100 SCALE MODEL KIT', 28, 172); g.fillText('組立式プラスチックモデル', 28, 196);
+  g.fillStyle = '#c9ced8'; g.fillRect(330, 170, 70, 110); g.fillRect(310, 190, 110, 40); g.fillRect(345, 140, 40, 34); g.fillRect(336, 280, 22, 70); g.fillRect(372, 280, 22, 70);
+  g.fillStyle = '#e8e8e8'; g.beginPath(); g.moveTo(30, 330); g.lineTo(60, 300); g.lineTo(90, 330); g.closePath(); g.fill();
+  g.font = 'bold 14px Arial'; g.fillText('KITWORKS', 100, 325);
+});
+T.cork = ctex(256, 340, (g, w, h) => {
+  g.fillStyle = '#9c7a52'; g.fillRect(0, 0, w, h);
+  speckle(g, w, h, 6000, 0.4, ['#6e5030', '#c49a6a', '#83603c']);
+  g.fillStyle = '#e9e7e0'; g.fillRect(20, 30, 100, 150); g.fillRect(140, 20, 96, 170);
+  g.strokeStyle = '#555'; g.lineWidth = 2; g.strokeRect(40, 55, 50, 70); g.strokeRect(50, 135, 30, 30);
+  g.fillStyle = '#444'; for (let i = 0; i < 9; i++) g.fillRect(152, 40 + i * 14, R(30, 70), 2);
+  g.fillStyle = '#c03030'; g.beginPath(); g.arc(70, 34, 4, 0, 7); g.arc(188, 24, 4, 0, 7); g.fill();
+  g.fillStyle = '#f2e27a'; g.fillRect(40, 220, 50, 46);
+});
+T.label = ctex(128, 96, (g, w, h) => {
+  g.fillStyle = '#f1efe8'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#333'; g.font = '14px Arial'; g.fillText('No. 1905', 10, 22);
+  for (let i = 0; i < 4; i++) g.fillRect(10, 34 + i * 13, R(40, 100), 2);
+  g.font = 'bold 22px Arial'; g.fillText('1905', 60, 88);
+});
+T.photo = ctex(192, 256, (g, w, h) => {
+  g.fillStyle = '#f0efea'; g.fillRect(0, 0, w, h);
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#6d7f92'); gr.addColorStop(1, '#2b3038');
+  g.fillStyle = gr; g.fillRect(18, 18, w - 36, h - 60);
+  g.fillStyle = '#1d2026'; for (let i = 0; i < 8; i++) { const bw = R(12, 28), bh = R(50, 150); g.fillRect(18 + i * 20, h - 42 - bh, bw, bh); }
+});
+T.stripes = ctex(256, 256, (g, w, h) => {
+  g.clearRect(0, 0, w, h);
+  for (let i = -20; i < 40; i++) {
+    g.fillStyle = 'rgba(255,240,215,0.9)';
+    g.save(); g.translate(0, i * 9); g.transform(1, 0.55, 0, 1, 0, 0); g.fillRect(-20, 0, w + 40, 4.2); g.restore();
+  }
+  g.globalCompositeOperation = 'destination-in';
+  const gr = g.createRadialGradient(w * 0.45, h * 0.55, 10, w * 0.45, h * 0.55, w * 0.55);
+  gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+
+// ------------------------------------------------------------------ materials
+function std(color, rough = 0.85, metal = 0, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra }); }
+const M = {
+  wall: std(0xffffff, 0.95, 0, { map: T.wall }),
+  ceil: std(0xe2ded6, 0.95, 0, { map: T.wall }),
+  floor: std(0xdedcd8, 0.9, 0, { map: T.floor }),
+  alu: std(0xb8b8b4, 0.45, 0.55),
+  sill: std(0xd9d6cc, 0.6),
+  slat: std(0xe4dfd2, 0.55, 0, { emissive: new THREE.Color(0x8a857a), emissiveIntensity: 0.42, side: THREE.DoubleSide }),
+  slatL: std(0xe4dfd2, 0.55, 0, { emissive: new THREE.Color(0x8a857a), emissiveIntensity: 0.6, side: THREE.DoubleSide }),
+  rail: std(0xe8e4d8, 0.5),
+  tape: std(0xe2ddcf, 0.9, 0, { emissive: new THREE.Color(0x6a665e), emissiveIntensity: 0.3 }),
+  cord: std(0xf0ece2, 0.8),
+  wand: std(0xd8dcdc, 0.2, 0, { transparent: true, opacity: 0.8 }),
+  glass: new THREE.MeshBasicMaterial({ map: T.frost, color: new THREE.Color(2.5, 2.45, 2.3) }),
+  glassF: new THREE.MeshBasicMaterial({ map: T.frostL, color: new THREE.Color(1.3, 1.3, 1.27) }),
+  glassL: new THREE.MeshBasicMaterial({ map: T.frost, color: new THREE.Color(2.6, 2.6, 2.55) }),
+  deskBlack: std(0x2a2b2e, 0.55, 0.1),
+  deskTop: std(0x3a3c40, 0.45, 0.05),
+  deskEdge: std(0x1e1f21, 0.5),
+  metalDark: std(0x1c1d1f, 0.5, 0.6),
+  plasticBlack: std(0x141516, 0.45),
+  keycap: std(0x2a2b2f, 0.55),
+  monBack: std(0x1a1b1d, 0.5),
+  monStand: std(0x2a2b2d, 0.4, 0.3),
+  plasticWhite: std(0xe8e6e0, 0.5),
+  plasticGrey: std(0x9a9a98, 0.5),
+  beigeMetal: std(0x8f8b82, 0.45, 0.3),
+  woodL: std(0xffffff, 0.7, 0, { map: T.woodL }),
+  woodD: std(0xffffff, 0.65, 0, { map: T.woodD }),
+  door: std(0xffffff, 0.6, 0, { map: T.door }),
+  card: std(0xffffff, 0.9, 0, { map: T.card }),
+  cardDark: std(0x8d6c47, 0.9, 0, { map: T.card }),
+  tapeBrown: std(0xc8a878, 0.35, 0, { transparent: true, opacity: 0.85 }),
+  cardSeam: std(0x5a4228, 0.9),
+  boxPrint: std(0xffffff, 0.9, 0, { map: T.boxPrint, alphaTest: 0.4 }),
+  flute: std(0xffffff, 0.95, 0, { map: T.flute }),
+  ruled: std(0xffffff, 0.9, 0, { map: T.ruled }),
+  dinoBelly: std(0xd9804e, 0.5),
+  yellowAccent: std(0xd8b040, 0.5),
+  robotJoint: std(0x6e7176, 0.5, 0.3),
+  standClear: std(0xd8e0e4, 0.15, 0, { transparent: true, opacity: 0.5 }),
+  paper: std(0xece9e1, 0.92),
+  leather: new THREE.MeshPhysicalMaterial({ color: 0x0e0e0f, roughness: 0.34, clearcoat: 0.8, clearcoatRoughness: 0.28 }),
+  leather2: new THREE.MeshPhysicalMaterial({ color: 0x08080a, roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.4 }),
+  steel: std(0xcfcfcf, 0.28, 0.9),
+  chrome: std(0xdadada, 0.18, 1.0),
+  copper: std(0xb06a46, 0.35, 0.8),
+  ceramicW: std(0xe9e6de, 0.35),
+  red: std(0xb24030, 0.5),
+  redMug: std(0xb85a48, 0.45),
+  orange: std(0xd2582c, 0.5),
+  dino: std(0xc4492a, 0.45),
+  dinoSpike: std(0xd8a040, 0.5),
+  robot: std(0xe6e4de, 0.45, 0.05),
+  plaster: std(0xd9d6cf, 0.9),
+  cream: std(0xe7dfc8, 0.5),
+  cork: std(0xffffff, 0.95, 0, { map: T.cork }),
+  screenUI: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: T.ui, emissiveIntensity: 0.9, roughness: 0.25 }),
+  screenUI2: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: T.ui2, emissiveIntensity: 0.55, roughness: 0.25 }),
+  screenOff: std(0x060708, 0.12, 0.2),
+  fabric: std(0x3a332e, 1.0),
+  fabric2: std(0x2f3a48, 0.95),
+  navy: std(0x1f2a44, 0.8),
+  teal: std(0x3d6b78, 0.95),
+  towel: std(0xdcdad4, 0.95),
+  kraft: std(0xa47e52, 0.85, 0, { side: THREE.DoubleSide }),
+  binGrey: std(0x6c6c6a, 0.6, 0.2, { side: THREE.DoubleSide }),
+  white: std(0xcfcbc2, 0.6),
+  acWhite: std(0xe9e7e1, 0.42),
+  rackWhite: std(0xe8e8e6, 0.4, 0.4),
+  boxClear: std(0xdfe6ea, 0.2, 0, { transparent: true, opacity: 0.42, depthWrite: false }),
+  boxLid: std(0x8fb4d6, 0.35),
+  base: std(0x3a3835, 0.7),
+  coffee: std(0x2a1a10, 0.2),
+  blue: std(0x30508a, 0.5),
+  bookend: std(0x2b2c2e, 0.45, 0.6),
+  static: std(0xffffff, 0.85, 0, { map: T.static }),
+  night: std(0xffffff, 0.6, 0, { map: T.night }),
+  photo: std(0xffffff, 0.6, 0, { map: T.photo }),
+  label: std(0xffffff, 0.85, 0, { map: T.label }),
+  unit: std(0xffffff, 0.55, 0, { map: T.unit }),
+  unitSide: std(0x1b2b58, 0.55),
+  stripeDecal: new THREE.MeshBasicMaterial({ map: T.stripes, color: new THREE.Color(0.24, 0.216, 0.18), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+};
+M.wall.userData.wuv = 0.7; M.ceil.userData.wuv = 0.7; M.floor.userData.wuv = 0.8;
+M.woodL.userData.wuv = 1.2; M.woodD.userData.wuv = 1.2; M.card.userData.wuv = 2.5; M.cardDark.userData.wuv = 2.5; M.door.userData.wuv = 0.9;
+for (const k of ['glass', 'glassF', 'glassL', 'screenUI', 'screenUI2', 'stripeDecal', 'wand']) M[k].userData.noShadow = true;
+// page block: ignores the per-instance tint
+const pagesMat = std(0xe8e3d4, 0.9);
+pagesMat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', ''); };
+pagesMat.customProgramCacheKey = () => 'pages';
+// spine / binder: R channel picks tint vs paper white, G darkens for text and bands
+function spineMat(tex, rough = 0.75) {
+  const m = std(0xffffff, rough); m.userData.tex = tex;
+  m.onBeforeCompile = s => {
+    s.uniforms.uSpine = { value: tex };
+    s.vertexShader = s.vertexShader.replace('#include <uv_pars_vertex>', '#include <uv_pars_vertex>\nvarying vec2 vSpUv;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvSpUv = uv;');
+    s.fragmentShader = 'uniform sampler2D uSpine;\nvarying vec2 vSpUv;\n' + s.fragmentShader.replace('#include <color_fragment>',
+      `vec4 sp = texture2D(uSpine, vSpUv);
+      #ifdef USE_COLOR
+      vec3 tint = vColor.rgb;
+      #else
+      vec3 tint = vec3(1.0);
+      #endif
+      diffuseColor.rgb = mix(vec3(0.86, 0.84, 0.79), tint, sp.r) * (0.25 + 0.75 * sp.g);`);
+  };
+  m.customProgramCacheKey = () => 'spine' + tex.id;
+  return m;
+}
+const coverMat = std(0xffffff, 0.75);
+const spineMats = T.spines.map(t => spineMat(t));
+const binderSpine = spineMat(T.binder, 0.55);
+// paper edges: faint sheet striation from world height (0.1 mm sheets read as fine bands)
+const paperEdge = std(0xe9e6de, 0.95);
+paperEdge.onBeforeCompile = s => {
+  s.vertexShader = 'varying float vWY;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    vec4 wpp = vec4(transformed, 1.0);
+    #ifdef USE_INSTANCING
+    wpp = instanceMatrix * wpp;
+    #endif
+    vWY = (modelMatrix * wpp).y;`);
+  s.fragmentShader = 'varying float vWY;\nfloat ph(float x){ return fract(sin(x * 91.7) * 43758.55); }\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    float band = floor(vWY / 0.0007);
+    diffuseColor.rgb *= 0.84 + 0.16 * ph(band) - 0.12 * step(0.82, fract(vWY / 0.0007));`);
+};
+paperEdge.customProgramCacheKey = () => 'paperEdge';
+
+// ------------------------------------------------------------------ build helpers
+const root = new THREE.Group(); root.name = 'Room'; scene.add(root);
+function mesh(geo, mat, x = 0, y = 0, z = 0, p = root) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); p.add(m); return m; }
+function B(w, h, d, mat, x, y, z, p = root, ry = 0) { const m = mesh(new THREE.BoxGeometry(w, h, d), mat, x, y + h / 2, z, p); m.rotation.y = ry; return m; }
+function Bc(w, h, d, mat, x, y, z, p = root) { return mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z, p); }
+function RB(w, h, d, r, mat, x, y, z, p = root) { return mesh(new RoundedBoxGeometry(w, h, d, 2, r), mat, x, y, z, p); }
+function C(rt, rb, h, mat, x, y, z, p = root, seg = 20) { return mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y + h / 2, z, p); }
+function tube(pts, r, mat, p = root, seg = 40) { const c = new THREE.CatmullRomCurve3(pts.map(a => new V3(...a))); return mesh(new THREE.TubeGeometry(c, seg, r, 6, false), mat, 0, 0, 0, p); }
+
+// --- object registry: every object is a named group made by a build<Name>() function
+// SCALE.md rows -> real dims [w, h, d] in metres (where the row gives one)
+const REAL = {
+  1: [3.3, 2.4, 3.8], 2: [1.8, 0.72, 0.7], 4: [0.6116, 0.3608, 0.0522], 5: [null, null, 0.025], 6: [0.77, 0.285, 0.233],
+  7: [0.723, 1.992, 0.036], 8: [0.66, 1.18, 0.66], 9: [0.44, 0.025, 0.135], 10: [0.084, 0.051, 0.125], 11: [0.313, 0.0155, 0.221],
+  12: [0.215, 0.469, 0.447], 13: [0.21, null, 0.297], 14: [0.105, 0.148, null], 15: [0.127, 0.188, null], 16: [0.21, 0.297, null],
+  17: [null, null, 0.38], 18: [null, 2.0, 0.3], 19: [0.082, 0.095, 0.082], 20: [0.066, 0.122, 0.066], 21: [0.065, 0.205, 0.065],
+  22: [0.15, null, null], 23: [0.17, null, null], 24: [0.16, 0.066, 0.106], 25: [null, 0.15, null], 26: [null, 0.17, null],
+  27: [0.007, 0.175, 0.007], 28: [0.4, 0.3, 0.3], 29: [0.515, 0.728, 0.002], 30: [0.45, null, 0.45], 31: [null, 1.17, null],
+  32: [0.007, null, null], 33: [0.26, 0.3, 0.26], 34: [0.45, 0.6, null],
+  35: [0.07, 0.09, 0.07], 40: [0.075, 0.012, 0.075], 41: [0.13, 0.055, 0.04], 42: [0.15, 0.08, 0.06], 43: [0.296, 0.01, 0.21], 44: [0.0716, 0.0078, 0.1476], 45: [0.35, 0.78, 0.45], 36: [0.9, 0.003, 0.4], 37: [0.35, 0.95, 0.4], 38: [0.29, 0.2, 0.37], 39: [0.42, 0.594, 0.002],
+};
+const COUNT = {};
+// obj(cls, scaleRow, opts): new named group placed at opts.x/y/z/ry in opts.p (default room)
+function obj(cls, row, o = {}) {
+  const g = new THREE.Group();
+  COUNT[cls] = (COUNT[cls] || 0) + 1;
+  g.name = o.name || `${cls}_${String(COUNT[cls]).padStart(o.pad || (cls === 'Book' ? 3 : 2), '0')}`;
+  g.userData.inv = { cls, row: row ?? null, real: o.real || (row ? REAL[row] : null) };
+  g.position.set(o.x || 0, o.y || 0, o.z || 0); g.rotation.y = o.ry || 0;
+  if (o.s) g.scale.setScalar(o.s);
+  (o.p || root).add(g);
+  return g;
+}
+
+// instanced parts (books, slats, keycaps, sheets...): placeholder meshes, swapped for InstancedMesh at finalize
+const UNIT = new THREE.BoxGeometry(1, 1, 1);
+// single loose sheet (0.25 mm render thickness) with a slight curl; scale x / z only, the curl stays in metres
+const CURL_GEO = (() => {
+  const g = new THREE.BoxGeometry(1, 0.00025, 1, 12, 1, 3), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, p.getY(i) + 0.006 * 4 * x * x + 0.0015 * 4 * z * z); }
+  g.computeVertexNormals(); return g;
+})();
+const keyTop = std(0xffffff, 0.6, 0, { map: T.keyLegend });
+const INST = {
+  book0: { mat: [coverMat, coverMat, pagesMat, pagesMat, spineMats[0], pagesMat] },
+  book1: { mat: [coverMat, coverMat, pagesMat, pagesMat, spineMats[1], pagesMat] },
+  book2: { mat: [coverMat, coverMat, pagesMat, pagesMat, spineMats[2], pagesMat] },
+  book3: { mat: [coverMat, coverMat, pagesMat, pagesMat, spineMats[3], pagesMat] },
+  binder: { mat: [coverMat, coverMat, coverMat, coverMat, binderSpine, pagesMat] },
+  sheets: { mat: [paperEdge, paperEdge, M.paper, M.paper, paperEdge, paperEdge] },
+  slat: { mat: M.slat }, slatL: { mat: M.slatL, noCast: true },
+  curl: { mat: [M.paper, M.paper, M.paper, M.paper, M.paper, M.paper], geo: CURL_GEO },
+  rung: { mat: M.tape }, key: { mat: [M.keycap, M.keycap, keyTop, M.keycap, M.keycap, M.keycap], noCast: true }, bar: { mat: M.metalDark },
+  wire: { mat: M.rackWhite }, pencil: { mat: std(0xffffff, 0.6) },
+};
+for (const k in INST) INST[k].list = [];
+function inst(kind, p, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, color = 0xffffff) {
+  const m = new THREE.Mesh(INST[kind].geo || UNIT, INST[kind].mat);
+  m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz);
+  m.userData.inst = kind; m.userData.col = new THREE.Color(color); p.add(m); return m;
+}
+
+// ------------------------------------------------------------------ room constants
+const X0 = -2.0, X1 = 1.4, Z1 = 4.4, H = 2.4, TW = 0.16;
+const WX0 = -1.72, WX1 = 1.32, WY0 = 0.82, WY1 = 2.24, MU1 = -0.95, MU2 = 0.12;
+const LZ0 = 0.62, LZ1 = 1.58, LY0 = 0.98, LY1 = 2.0;
+const CX = (X0 + X1) / 2, CZ = Z1 / 2;
+const DESK_H = 0.72;
+
+// ================================================================== builders: architecture
+function buildRoomShell(o) {
+  const g = obj('Room', 1, { name: 'Room_Shell', real: [3.3, 2.4, 3.8], ...o });
+  B(X1 - X0 + 0.6, 0.1, Z1 + 0.6, M.floor, CX, -0.1, CZ, g);
+  B(X1 - X0 + 0.6, 0.1, Z1 + 0.6, M.ceil, CX, H, CZ, g);
+  // window wall
+  B(X1 - X0 + 0.6, WY0, TW, M.wall, CX, 0, -TW / 2, g);
+  B(X1 - X0 + 0.6, H + 0.12 - WY1, TW, M.wall, CX, WY1, -TW / 2, g);
+  B(WX0 - X0 + 0.3, WY1 - WY0, TW, M.wall, (X0 - 0.3 + WX0) / 2, WY0, -TW / 2, g);
+  B(X1 + 0.3 - WX1, WY1 - WY0, TW, M.wall, (WX1 + X1 + 0.3) / 2, WY0, -TW / 2, g);
+  // back / right
+  B(X1 - X0 + 0.6, H + 0.12, TW, M.wall, CX, 0, Z1 + TW / 2, g);
+  B(TW, H + 0.12, Z1 + 0.6, M.wall, X1 + TW / 2, 0, CZ, g);
+  // left wall with window opening
+  B(TW, LY0, Z1 + 0.6, M.wall, X0 - TW / 2, 0, CZ, g);
+  B(TW, H + 0.12 - LY1, Z1 + 0.6, M.wall, X0 - TW / 2, LY1, CZ, g);
+  B(TW, LY1 - LY0, LZ0 + 0.3, M.wall, X0 - TW / 2, LY0, (LZ0 - 0.3) / 2, g);
+  B(TW, LY1 - LY0, Z1 + 0.3 - LZ1, M.wall, X0 - TW / 2, LY0, (LZ1 + Z1 + 0.3) / 2, g);
+  // soffit over the window, cornice, skirting
+  B(X1 - X0, H - 2.3, 0.16, M.wall, CX, 2.3, 0.08, g);
+  for (const [w, d, x, z] of [[X1 - X0, 0.03, CX, Z1 - 0.015], [0.03, Z1, X0 + 0.015, CZ], [0.03, Z1, X1 - 0.015, CZ]]) B(w, 0.035, d, M.sill, x, H - 0.035, z, g);
+  for (const [w, d, x, z] of [[X1 - X0, 0.012, CX, Z1 - 0.006], [0.012, Z1, X0 + 0.006, CZ], [0.012, Z1, X1 - 0.006, CZ], [X1 - X0, 0.012, CX, 0.006]]) B(w, 0.06, d, M.base, x, 0, z, g);
+  return g;
+}
+// Japanese aluminium sash ribbon window (3 panes) on the window wall
+function buildWindowMain(o) {
+  const g = obj('Window', 31, { name: 'Window_Main', ...o });
+  const gz = -0.1, cw = (WX0 + WX1) / 2, cy = (WY0 + WY1) / 2, ww = WX1 - WX0, wh = WY1 - WY0;
+  const gl = mesh(new THREE.PlaneGeometry(WX1 - MU1, wh), M.glass, (MU1 + WX1) / 2, cy, gz, g); gl.userData.noMerge = true;
+  const gf = mesh(new THREE.PlaneGeometry(MU1 - WX0, wh), M.glassF, (WX0 + MU1) / 2, cy, gz, g); gf.userData.noMerge = true;
+  Bc(ww, 0.05, 0.07, M.alu, cw, WY1 - 0.025, -0.075, g); Bc(ww, 0.04, 0.07, M.alu, cw, WY0 + 0.02, -0.075, g);
+  Bc(0.035, wh, 0.07, M.alu, WX0 + 0.0175, cy, -0.075, g); Bc(0.035, wh, 0.07, M.alu, WX1 - 0.0175, cy, -0.075, g);
+  Bc(0.055, wh, 0.08, M.alu, MU1, cy, -0.075, g); Bc(0.055, wh, 0.08, M.alu, MU2, cy, -0.075, g);
+  Bc(0.025, wh, 0.04, M.alu, (MU2 + WX1) / 2, cy, -0.085, g);
+  Bc(0.025, wh, 0.04, M.alu, (MU1 + MU2) / 2, cy, -0.085, g);
+  Bc(MU1 - WX0, 0.035, 0.06, M.alu, (WX0 + MU1) / 2, 1.12, -0.08, g);
+  Bc(0.02, 0.06, 0.03, M.alu, WX0 + 0.08, 1.45, -0.04, g);
+  B(ww + 0.12, 0.035, 0.26, M.sill, cw, WY0 - 0.035, 0.0, g);
+  return g;
+}
+function buildWindowLeft(o) {
+  const g = obj('Window', 31, { name: 'Window_Left', ...o });
+  const gx = X0 - 0.1, cz = (LZ0 + LZ1) / 2, cy = (LY0 + LY1) / 2, ww = LZ1 - LZ0, wh = LY1 - LY0;
+  const gl = mesh(new THREE.PlaneGeometry(ww, wh), M.glassL, gx, cy, cz, g); gl.rotation.y = Math.PI / 2; gl.userData.noMerge = true;
+  Bc(0.07, 0.045, ww, M.alu, X0 - 0.075, LY1 - 0.022, cz, g); Bc(0.07, 0.04, ww, M.alu, X0 - 0.075, LY0 + 0.02, cz, g);
+  Bc(0.07, wh, 0.035, M.alu, X0 - 0.075, cy, LZ0 + 0.0175, g); Bc(0.07, wh, 0.035, M.alu, X0 - 0.075, cy, LZ1 - 0.0175, g);
+  Bc(0.05, wh, 0.03, M.alu, X0 - 0.08, cy, cz, g);
+  B(0.2, 0.03, ww + 0.1, M.sill, X0 - 0.02, LY0 - 0.03, cz, g);
+  // shadow blocker so the side window does not throw a second sun beam
+  const blk = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  blk.position.set(X0 - 0.12, cy, cz); blk.rotation.y = Math.PI / 2; blk.castShadow = true; blk.userData.noMerge = true; blk.userData.noInv = true; g.add(blk);
+  return g;
+}
+// 25 mm venetian blind (Hunter Douglas spec): local x = width, +z = room side, y = 0 at the top of the headrail
+function buildBlind(o) {
+  const g = obj('Blind', 5, o);
+  const w = o.w, drop = o.drop, tilt = o.tilt ?? 0.64, kind = o.slatKind || 'slat';
+  const PITCH = 0.0215, SW = 0.025, ST = 0.0012, LADW = 0.028;
+  const nL = w <= 0.85 ? 2 : 3;
+  const lx = nL === 2 ? [-w / 2 + 0.1, w / 2 - 0.1] : [-w / 2 + 0.1, 0, w / 2 - 0.1];
+  Bc(w + 0.01, 0.025, 0.025, M.rail, 0, -0.0125, 0, g);                                   // headrail 25 x 25
+  Bc(0.004, 0.022, 0.026, M.rail, -w / 2 - 0.007, -0.0125, 0, g); Bc(0.004, 0.022, 0.026, M.rail, w / 2 + 0.007, -0.0125, 0, g); // end caps
+  let yBottom;
+  if (o.raised) { // slats stacked flat under the headrail
+    const n = Math.round(drop / PITCH), sp = 0.0019;
+    for (let i = 0; i < n; i++) inst(kind, g, 0, -0.03 - i * sp, 0, w, ST, SW, 0.04 * Math.sin(i * 1.7), 0, 0);
+    yBottom = -0.03 - n * sp - 0.008;
+  } else {
+    let y = -0.04; const s = Math.sin(tilt), c = Math.cos(tilt);
+    for (; y > -drop + 0.03; y -= PITCH) {
+      inst(kind, g, 0, y, 0, w, ST, SW, tilt, 0, 0);
+      for (const x of lx) inst('rung', g, x, y - 0.0016 * c, 0.0016 * s, 0.006, 0.0004, LADW * 0.98, tilt, 0, 0); // ladder rung under the slat
+    }
+    yBottom = y + PITCH - 0.02;
+  }
+  Bc(w, 0.01, 0.0195, M.rail, 0, yBottom, 0, g);                                            // bottom rail 19.5 x 10
+  const top = -0.025, len = top - yBottom;
+  for (const x of lx) {
+    for (const zz of [-LADW / 2, LADW / 2]) Bc(0.008, len, 0.0006, M.tape, x, top - len / 2, zz, g); // ladder tapes front / back
+    const cd = mesh(new THREE.CylinderGeometry(0.0007, 0.0007, len, 5), M.cord, x + 0.012, top - len / 2, 0, g);  // lift cord Ø1.4
+  }
+  // pull cords + tassels at the right end, tilt wand at the left end
+  const pl = o.raised ? 0.95 : 0.6;
+  for (const dx of [0, 0.006]) { mesh(new THREE.CylinderGeometry(0.0007, 0.0007, pl, 5), M.cord, w / 2 - 0.05 + dx, -0.025 - pl / 2, 0.016, g); C(0.004, 0.006, 0.03, M.cord, w / 2 - 0.05 + dx, -0.025 - pl - 0.03, 0.016, g, 8); }
+  const wl = Math.min(0.75, drop * 0.5);
+  mesh(new THREE.CylinderGeometry(0.004, 0.004, wl, 8), M.wand, -w / 2 + 0.05, -0.03 - wl / 2, 0.018, g);
+  return g;
+}
+function buildAC(o) { // Daikin KX F255ATKS-W: H285 x W770 x D233 (local x = width along wall, +z = room)
+  const g = obj('AC', 6, { name: 'AC_Daikin', ...o });
+  RB(0.77, 0.285, 0.233, 0.03, M.acWhite, 0, 0, 0, g);
+  Bc(0.72, 0.012, 0.01, M.plasticGrey, 0, -0.07, 0.119, g);
+  Bc(0.70, 0.05, 0.06, std(0x3a3a38, 0.6), 0, -0.13, 0.09, g);            // louvre slot
+  const fl = Bc(0.70, 0.004, 0.07, M.acWhite, 0, -0.152, 0.11, g); fl.rotation.x = 0.5; // flap
+  Bc(0.06, 0.012, 0.004, M.blue, -0.28, 0.1, 0.118, g);
+  Bc(0.03, 0.008, 0.004, M.plasticGrey, 0.3, -0.02, 0.118, g);
+  return g;
+}
+function buildACPipe(o) {
+  const g = obj('AC_Pipe', null, { name: 'AC_PipeCover', ...o });
+  tube([[X0 + 0.05, 2.12, 0.74], [X0 + 0.05, 2.11, 0.62], [X0 + 0.05, 2.0, 0.55], [X0 + 0.05, 1.86, 0.54], [X0 + 0.05, 1.7, 0.54]], 0.03, M.acWhite, g);
+  return g;
+}
+function buildDoor(o) { // DAIKEN: leaf 723 x 1992 x 36, frame 780 x 2045 (local: +z = room side)
+  const g = obj('Door', 7, { name: 'Door_Back', ...o });
+  const FW = 0.78, FH = 2.045, LW = 0.723, LH = 1.992, jamb = (FW - LW) / 2 - 0.002;
+  Bc(jamb, FH, 0.09, M.woodD, -FW / 2 + jamb / 2, FH / 2, 0, g); Bc(jamb, FH, 0.09, M.woodD, FW / 2 - jamb / 2, FH / 2, 0, g);
+  Bc(FW, FH - LH - 0.004, 0.09, M.woodD, 0, LH + 0.004 + (FH - LH - 0.004) / 2, 0, g);
+  for (const sx of [-1, 1]) Bc(0.012, FH, 0.012, M.woodD, sx * (FW / 2 + 0.006), FH / 2, 0.04, g); // trim
+  Bc(FW + 0.024, 0.012, 0.012, M.woodD, 0, FH + 0.006, 0.04, g);
+  Bc(LW, LH, 0.036, M.door, 0, 0.004 + LH / 2, 0.0, g);
+  for (const yy of [0.25, 1.75]) Bc(0.006, 0.1, 0.012, M.steel, -LW / 2 - 0.001, yy, 0.012, g); // hinges
+  // lever handle: rose, neck, lever, latch plate
+  const hx = LW / 2 - 0.065, hy = 0.95;
+  const rose = C(0.026, 0.026, 0.008, M.steel, 0, 0, 0, g, 18); rose.rotation.x = Math.PI / 2; rose.position.set(hx, hy, 0.022);
+  const nk = C(0.009, 0.009, 0.045, M.steel, 0, 0, 0, g, 10); nk.rotation.x = Math.PI / 2; nk.position.set(hx, hy, 0.045);
+  RB(0.12, 0.016, 0.018, 0.006, M.steel, hx - 0.055, hy, 0.065, g);
+  Bc(0.02, 0.06, 0.004, M.steel, LW / 2 + 0.002, hy, 0.0, g);
+  return g;
+}
+function buildPoster(o) { // B2 515 x 728 (row 29) or A2 420 x 594 with a white margin (row 39)
+  const g = obj('Poster', o.a2 ? 39 : 29, o);
+  if (o.a2) { mesh(new THREE.PlaneGeometry(0.42, 0.594), M.paper, 0, 0, 0, g); mesh(new THREE.PlaneGeometry(0.36, 0.51), o.mat, 0, 0.01, 0.001, g); }
+  else mesh(new THREE.PlaneGeometry(0.515, 0.728), o.mat, 0, 0, 0, g);
+  return g;
+}
+function buildPictureFrame(o) {
+  const g = obj('PictureFrame', null, o);
+  Bc(0.42, 0.56, 0.03, M.white, 0, 0, 0, g); const p = mesh(new THREE.PlaneGeometry(0.36, 0.5), M.photo, 0, 0, 0.016, g);
+  return g;
+}
+function buildSwitchPlate(o) { const g = obj('SwitchPlate', null, o); Bc(0.07, 0.12, 0.012, M.white, 0, 0, 0, g); Bc(0.03, 0.04, 0.006, std(0xd9d6cc, 0.5), 0, 0.015, 0.008, g); return g; }
+function buildCeilingLamp(o) { // dark dome pendant Ø450 on a 0.3 m drop
+  const g = obj('CeilingLamp', 30, o);
+  C(0.05, 0.05, 0.02, M.white, 0, -0.02, 0, g, 18);                                     // ceiling canopy
+  mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.28, 6), M.plasticBlack, 0, -0.16, 0, g); // cord
+  const outer = new THREE.LatheGeometry([new V2(0.02, 0), new V2(0.07, -0.01), new V2(0.16, -0.06), new V2(0.215, -0.15), new V2(0.225, -0.17)], 32);
+  mesh(outer, std(0x1e1d1c, 0.5, 0.3, { side: THREE.DoubleSide }), 0, -0.3, 0, g);
+  const d = mesh(new THREE.CircleGeometry(0.19, 28), std(0xd8d4c8, 0.6, 0, { emissive: 0x2a2824, emissiveIntensity: 1 }), 0, -0.43, 0, g); d.rotation.x = Math.PI / 2;
+  return g;
+}
+function buildStripeDecal(o) {
+  const g = obj('LightDecal', null, { name: 'SunStripes_LeftWall', ...o });
+  const d = mesh(new THREE.PlaneGeometry(2.4, 1.6), M.stripeDecal, 0, 0, 0, g); d.scale.x = -1; d.userData.noMerge = true; d.renderOrder = 2;
+  return g;
+}
+
+// ================================================================== builders: desks & furniture
+// Okamura ADVANCE flat desk: 26 mm top, 4 legs, steel modesty panel and wire cable tray at the rear (local -z = rear)
+function buildDeskOkamura(o) {
+  const g = obj('Desk', 2, { real: [o.w, 0.72, o.d], ...o });
+  const w = o.w, d = o.d, T26 = 0.026;
+  Bc(w, T26, d, M.deskTop, 0, DESK_H - T26 / 2, 0, g);
+  Bc(w - 0.004, 0.004, d - 0.004, M.deskEdge, 0, DESK_H - T26 - 0.002, 0, g);
+  const legs = o.legs || [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+  for (const [sx, sz] of legs) B(0.06, DESK_H - T26 - 0.004, 0.03, M.deskBlack, sx * (w / 2 - 0.05), 0, sz * (d / 2 - 0.04), g);
+  for (const sx of [-1, 1]) Bc(0.03, 0.04, d - 0.1, M.deskBlack, sx * (w / 2 - 0.05), DESK_H - T26 - 0.024, 0, g); // side rails
+  if (o.modesty !== false) Bc(w - 0.14, 0.34, 0.012, M.deskBlack, 0, DESK_H - 0.22, -d / 2 + 0.06, g);
+  if (o.tray !== false) { // wire cable tray under the rear edge
+    const tz = -d / 2 + 0.13, tw = w * 0.7;
+    for (const zz of [-0.05, 0.05]) inst('bar', g, 0, DESK_H - 0.1, tz + zz, tw, 0.004, 0.004);
+    for (let x = -tw / 2; x <= tw / 2 + 1e-6; x += 0.05) { inst('bar', g, x, DESK_H - 0.1, tz, 0.003, 0.003, 0.1); inst('bar', g, x, DESK_H - 0.07, tz + 0.05, 0.003, 0.06, 0.003); }
+    inst('bar', g, 0, DESK_H - 0.04, tz + 0.05, tw, 0.004, 0.004);
+  }
+  return g;
+}
+function buildDeskBench(o) { // light-wood bench under the right pane, shelves below
+  const g = obj('Desk', null, { name: 'Desk_WoodBench', ...o });
+  const L = o.w, D = o.d;
+  B(L, 0.03, D, M.woodL, L / 2, DESK_H - 0.03, D / 2, g);
+  B(0.025, DESK_H - 0.03, D, M.woodL, 0.012, 0, D / 2, g);
+  B(0.025, DESK_H - 0.03, D, M.woodL, 0.46, 0, D / 2, g);
+  B(L, 0.02, D - 0.04, M.woodL, L / 2, 0.06, D / 2 - 0.02, g);
+  B(L, 0.02, D - 0.04, M.woodL, L / 2, 0.33, D / 2 - 0.02, g);
+  return g;
+}
+function buildDeskDrawer(o) { // white drawer desk in front of the PC tower
+  const g = obj('Desk', null, { name: 'Desk_Drawer', ...o });
+  const w = 0.74, d = 0.64, top = 0.7;
+  B(w, 0.03, d, M.white, 0, top - 0.03, 0, g);
+  B(0.42, top - 0.03, d - 0.04, std(0xc6c2b8, 0.55), -w / 2 + 0.23, 0, 0, g);
+  for (let i = 0; i < 3; i++) { B(0.4, 0.2, 0.01, std(0xcdc9c0, 0.5), -w / 2 + 0.23, 0.04 + i * 0.215, d / 2 - 0.018, g); Bc(0.1, 0.015, 0.015, M.plasticGrey, -w / 2 + 0.23, 0.2 + i * 0.215, d / 2 - 0.006, g); }
+  B(0.03, top - 0.03, d, M.white, w / 2 - 0.02, 0, 0, g);
+  return g;
+}
+function buildRackWire(o) { // white steel wire rack 350 x 950 x 400, three wire-grid tiers
+  const g = obj('Rack', 37, { name: 'Rack_DeskCorner', ...o });
+  const w = 0.35, d = 0.4, hgt = 0.95;
+  for (const [px, pz] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) C(0.0095, 0.0095, hgt, M.rackWhite, px, 0, pz, g, 10);
+  g.userData.tiers = [0.02, 0.36, 0.7, hgt - 0.01];
+  for (const sy of g.userData.tiers.slice(1)) {
+    for (const zz of [-d / 2, d / 2]) inst('wire', g, 0, sy, zz, w, 0.005, 0.005);
+    for (const xx of [-w / 2, w / 2]) inst('wire', g, xx, sy, 0, 0.005, 0.005, d);
+    for (let x = -w / 2 + 0.025; x < w / 2 - 0.01; x += 0.025) inst('wire', g, x, sy - 0.003, 0, 0.0035, 0.0035, d);
+    for (const zz of [-d / 4, 0, d / 4]) inst('wire', g, 0, sy - 0.006, zz, w, 0.004, 0.004);
+  }
+  return g;
+}
+function buildStorageBox(o) { // clear PP storage bin 290 x 200 x 370 with a blue clip lid; contents show through
+  const g = obj('StorageBox', 38, o); const h = o.h || 0.2;
+  B(0.27, h * 0.7, 0.34, std(pick([0x6a7f9a, 0xb0a890, 0x8a5a48, 0xd8d6d0]), 0.8), 0, 0.005, 0, g);       // contents
+  B(0.29, h, 0.37, M.boxClear, 0, 0, 0, g);
+  B(0.3, 0.025, 0.38, M.boxLid, 0, h, 0, g);
+  for (const sx of [-1, 1]) Bc(0.01, 0.04, 0.08, M.blue, sx * 0.148, h - 0.01, 0, g);                       // clips
+  return g;
+}
+// low light-wood KALLAX-style shelf: compartments 335 x 335, depth 380 (local x along wall, +z = room)
+function buildBookcaseLow(o) {
+  const g = obj('Bookcase', 17, o);
+  const cols = o.cols, rows = o.rows, C3 = 0.335, ti = 0.016, to = 0.035, dep = 0.38;
+  const L = cols * C3 + (cols - 1) * ti + 2 * to, Ht = rows * C3 + (rows - 1) * ti + 2 * to;
+  B(L, to, dep, M.woodL, L / 2, Ht - to, dep / 2, g); B(L, to, dep, M.woodL, L / 2, 0, dep / 2, g);
+  B(to, Ht, dep, M.woodL, to / 2, 0, dep / 2, g); B(to, Ht, dep, M.woodL, L - to / 2, 0, dep / 2, g);
+  for (let c = 1; c < cols; c++) B(ti, Ht - 2 * to, dep, M.woodL, to + c * C3 + (c - 0.5) * ti, to, dep / 2, g);
+  for (let r = 1; r < rows; r++) B(L - 2 * to, ti, dep, M.woodL, L / 2, to + r * C3 + (r - 1) * ti, dep / 2, g);
+  B(L, Ht, 0.006, M.woodL, L / 2, 0, 0.003, g);
+  g.userData.cells = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) g.userData.cells.push({ x0: to + c * (C3 + ti), x1: to + c * (C3 + ti) + C3, y: to + r * (C3 + ti), h: C3, dep, r, c });
+  g.userData.L = L; g.userData.H = Ht;
+  return g;
+}
+// tall dark bookcase H2000 D300, shelf pitch ~330 (local x along wall, +z = room)
+function buildBookcaseTall(o) {
+  const g = obj('Bookcase', 18, o);
+  const L = o.L, dep = 0.3, hgt = 2.0, bays = o.bays || 1;
+  const xs = []; for (let i = 0; i <= bays; i++) xs.push(i * (L - 0.025) / bays);
+  for (const xx of xs) B(0.025, hgt, dep, M.woodD, xx + 0.0125, 0, dep / 2, g);
+  B(L, hgt, 0.01, M.woodD, L / 2, 0, 0.005, g);
+  const ys = []; for (let y = 0.06; y < hgt - 0.2; y += 0.33) ys.push(y); ys.push(hgt - 0.025);
+  for (const y of ys) B(L, 0.025, dep, M.woodD, L / 2, y, dep / 2, g);
+  B(L, 0.06, 0.02, M.woodD, L / 2, 0, dep - 0.01, g);
+  g.userData.cells = [];
+  for (let i = 0; i < ys.length - 1; i++) for (let b = 0; b < bays; b++) g.userData.cells.push({ x0: xs[b] + 0.025, x1: xs[b + 1], y: ys[i] + 0.025, h: ys[i + 1] - ys[i] - 0.025, dep, r: i, c: b });
+  g.userData.top = hgt;
+  return g;
+}
+function buildBookcaseLowLeft(o) { // small dark shelf on the left wall
+  const g = obj('Bookcase', 18, { real: [0.65, 0.82, 0.3], ...o });
+  const L = 0.65, dep = 0.3, hgt = 0.82;
+  for (const xx of [0, L - 0.02]) B(0.02, hgt, dep, M.woodD, xx + 0.01, 0, dep / 2, g);
+  for (const y of [0.03, 0.42, hgt - 0.02]) B(L, 0.02, dep, M.woodD, L / 2, y, dep / 2, g);
+  B(L, hgt, 0.01, M.woodD, L / 2, 0, 0.005, g);
+  g.userData.cells = [{ x0: 0.02, x1: L - 0.02, y: 0.05, h: 0.37, dep, r: 0, c: 0 }, { x0: 0.02, x1: L - 0.02, y: 0.44, h: 0.36, dep, r: 1, c: 0 }];
+  g.userData.top = hgt;
+  return g;
+}
+function buildSofa(o) {
+  const g = obj('Sofa', null, { name: 'Sofa_Left', ...o });
+  B(0.8, 0.4, 1.4, M.fabric, 0.02, 0, 0, g);
+  RB(0.24, 0.5, 1.4, 0.06, M.fabric, -0.3, 0.38, 0, g);
+  for (const sz of [-1, 1]) RB(0.8, 0.22, 0.18, 0.06, M.fabric, 0.02, 0.48, sz * 0.66, g);
+  RB(0.55, 0.12, 0.6, 0.05, M.fabric, 0.1, 0.45, -0.32, g); RB(0.55, 0.12, 0.6, 0.05, M.fabric, 0.1, 0.45, 0.32, g);
+  lumpy(g, 0.1, 0.58, -0.25, 0.25, 0.1, 0.22, M.teal); lumpy(g, 0.05, 0.6, 0.2, 0.18, 0.08, 0.2, M.towel); lumpy(g, 0.15, 0.62, 0.0, 0.12, 0.08, 0.14, M.fabric2);
+  return g;
+}
+function buildOttoman(o) { const g = obj('Ottoman', null, o); RB(0.4, 0.28, 0.3, 0.06, M.navy, 0, 0.14, 0, g); Bc(0.35, 0.02, 0.31, M.towel, 0, 0.25, 0, g); return g; }
+// executive high-back chair: H1.18, W0.68, seat 0.47, back ~0.70 above the seat, 5-star base Ø0.66, casters Ø50 (local +z = front)
+function buildChairOffice(o) {
+  const g = obj('Chair', 8, { name: 'Chair_Office', ...o });
+  const L = M.leather, L2 = M.leather2;
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2 + 0.3, ca = Math.cos(a), sa = Math.sin(a);
+    const leg = RB(0.29, 0.034, 0.055, 0.014, M.plasticBlack, ca * 0.155, 0.085, sa * 0.155, g); leg.rotation.y = -a;
+    Bc(0.03, 0.03, 0.03, M.plasticBlack, ca * 0.3, 0.07, sa * 0.3, g);                         // caster fork
+    for (const k of [-1, 1]) { const wh = C(0.025, 0.025, 0.012, M.plasticBlack, 0, 0, 0, g, 14); wh.rotation.z = Math.PI / 2; wh.rotation.y = -a + Math.PI / 2; wh.position.set(ca * 0.31 - sa * k * 0.009, 0.025, sa * 0.31 + ca * k * 0.009); }
+  }
+  C(0.035, 0.05, 0.03, M.plasticBlack, 0, 0.07, 0, g, 16);           // hub
+  C(0.03, 0.03, 0.17, M.plasticBlack, 0, 0.1, 0, g, 16);             // gas-lift shroud
+  C(0.014, 0.014, 0.1, M.chrome, 0, 0.27, 0, g, 12);                 // piston
+  Bc(0.26, 0.03, 0.26, M.metalDark, 0, 0.375, 0, g);                 // tilt mechanism
+  Bc(0.02, 0.012, 0.16, M.metalDark, 0.13, 0.36, 0.12, g);           // height lever
+  RB(0.52, 0.05, 0.5, 0.02, M.plasticBlack, 0, 0.405, 0.02, g);      // seat pan
+  RB(0.56, 0.075, 0.54, 0.035, L, 0, 0.44, 0.03, g);                 // seat cushion, top 0.478
+  RB(0.5, 0.03, 0.12, 0.014, L2, 0, 0.47, 0.27, g);                  // waterfall front roll
+  // back: channel-quilted pads on a lumbar curve (seat top 0.48 -> back top ~1.18)
+  const zb = y => -0.23 - (y - 0.48) * 0.2 + 0.04 * Math.exp(-(((y - 0.64) / 0.09) ** 2));
+  const rows = [[0.5, 0.62], [0.62, 0.74], [0.74, 0.86], [0.86, 0.98]];
+  for (const [y0, y1] of rows) {
+    const y = (y0 + y1) / 2, zz = zb(y), tilt = Math.atan2(zb(y1) - zb(y0), y1 - y0);
+    const pad = RB(0.46, y1 - y0 + 0.02, 0.1, 0.045, L, 0, y, zz, g); pad.rotation.x = -tilt;
+    const seam = Bc(0.44, 0.006, 0.08, L2, 0, y1 - 0.002, zb(y1) - 0.012, g); seam.rotation.x = -tilt; // stitched channel seam
+  }
+  for (const sx of [-1, 1]) { const b = RB(0.085, 0.56, 0.13, 0.04, L, sx * 0.265, 0.76, zb(0.76) - 0.025, g); b.rotation.x = -Math.atan2(zb(0.98) - zb(0.5), 0.48); } // side bolsters
+  const shell = RB(0.6, 0.62, 0.04, 0.02, M.plasticBlack, 0, 0.78, zb(0.78) - 0.085, g); shell.rotation.x = 0.2;
+  RB(0.5, 0.2, 0.13, 0.06, L, 0, 1.08, zb(1.08) - 0.01, g).rotation.x = 0.17;                 // pillow headrest, top ~1.18
+  Bc(0.48, 0.006, 0.1, L2, 0, 0.99, zb(0.99) - 0.012, g).rotation.x = 0.2;                    // headrest seam
+  for (const sx of [-1, 1]) {                                                                 // chunky padded loop arms
+    RB(0.07, 0.22, 0.09, 0.03, L, sx * 0.3, 0.56, 0.12, g);                                    // front post (padded)
+    RB(0.06, 0.06, 0.08, 0.02, M.plasticBlack, sx * 0.29, 0.47, 0.12, g);
+    const pad = RB(0.1, 0.07, 0.4, 0.033, L, sx * 0.31, 0.69, -0.01, g); pad.rotation.x = 0.06; // arm pad
+    RB(0.06, 0.18, 0.08, 0.025, L2, sx * 0.3, 0.58, -0.17, g);                                // rear post into the back
+  }
+  return g;
+}
+// ================================================================== builders: desk equipment
+function buildMonitor(o) { // Dell P2723D: panel 611.6 x 360.8, bezel 7.4 sides/top, 17.8 chin, base 268 x 185 (local +z = viewer)
+  const g = obj('Monitor', 4, o);
+  const W = 0.6116, Hh = 0.3608, BZ = 0.0074, CHIN = 0.0178, lift = o.lift ?? 0.1;
+  RB(0.268, 0.014, 0.185, 0.005, M.monStand, 0, 0.007, -0.03, g);                         // base
+  Bc(0.075, lift + Hh * 0.5, 0.03, M.monStand, 0, (lift + Hh * 0.5) / 2 + 0.012, -0.075, g); // neck
+  const pg = new THREE.Group(); pg.position.set(0, lift + Hh / 2, 0); pg.rotation.x = -0.05; g.add(pg);
+  // front frame: four bezels
+  Bc(W, BZ, 0.012, M.plasticBlack, 0, Hh / 2 - BZ / 2, 0, pg);
+  Bc(W, CHIN, 0.012, M.plasticBlack, 0, -Hh / 2 + CHIN / 2, 0, pg);
+  Bc(BZ, Hh, 0.012, M.plasticBlack, -W / 2 + BZ / 2, 0, 0, pg); Bc(BZ, Hh, 0.012, M.plasticBlack, W / 2 - BZ / 2, 0, 0, pg);
+  Bc(W - 2 * BZ, Hh - BZ - CHIN, 0.006, M.plasticBlack, 0, (CHIN - BZ) / 2, -0.003, pg);   // panel behind glass
+  RB(W - 0.03, Hh - 0.04, 0.034, 0.012, M.monBack, 0, -0.005, -0.022, pg);               // back housing
+  Bc(0.12, 0.12, 0.012, M.monBack, 0, -0.01, -0.044, pg);                                // VESA hub
+  Bc(0.012, 0.003, 0.003, std(0x8090a0, 0.3, 0.4), 0, -Hh / 2 + CHIN / 2, 0.0062, pg);  // logo
+  const s = mesh(new THREE.PlaneGeometry(W - 2 * BZ, Hh - BZ - CHIN), o.screen, 0, (CHIN - BZ) / 2, 0.0061, pg);
+  return g;
+}
+// full-size keyboard 440 x 135 x 25 with instanced keycaps at 19.05 mm pitch (local -z = far edge)
+function buildKeyboard(o) {
+  const g = obj('Keyboard', 9, o);
+  const U = 0.01905, CAP = 0.0172, KH = 0.008, W = 0.448, D = 0.138;
+  const kb = RB(W, 0.016, D, 0.005, std(0x0b0b0c, 0.5), 0, 0.008, 0, g); // darker case so the key rows read
+  const ky = 0.016 + KH / 2, x0 = -W / 2 + 0.006, zf = -D / 2 + 0.008;
+  const key = (cx, row, wu = 1, hu = 1) => inst('key', g, x0 + (cx + wu / 2) * U, ky, zf + (row + hu / 2) * U + (row > 0 ? 0.5 * U : 0), wu * U - (U - CAP), KH, hu * U - (U - CAP));
+  // function row
+  key(0, 0); for (let i = 0; i < 4; i++) key(2 + i, 0); for (let i = 0; i < 4; i++) key(6.5 + i, 0); for (let i = 0; i < 4; i++) key(11 + i, 0);
+  const rows = [[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2], [1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5], [1.75, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.25], [2.25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.75], [1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.25, 1.25]];
+  rows.forEach((r, i) => { let x = 0; for (const wu of r) { key(x, i + 1, wu); x += wu; } });
+  for (let c = 0; c < 3; c++) { key(15.25 + c, 0); key(15.25 + c, 1); key(15.25 + c, 2); }   // nav cluster
+  key(16.25, 4); key(15.25, 5); key(16.25, 5); key(17.25, 5);                                   // arrows
+  for (let c = 0; c < 4; c++) key(18.5 + c, 1);                                                // numpad
+  for (let r = 2; r <= 4; r++) for (let c = 0; c < 3; c++) key(18.5 + c, r);
+  key(21.5, 2, 1, 2); key(21.5, 4, 1, 2); key(18.5, 5, 2); key(20.5, 5);
+  return g;
+}
+function buildMouse(o) { // Logitech MX Master: 125 x 84 x 51
+  const g = obj('Mouse', 10, o);
+  const m = mesh(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.plasticBlack, 0, 0, 0, g); m.scale.set(0.042, 0.048, 0.0625);
+  Bc(0.07, 0.004, 0.11, M.plasticBlack, 0, 0.002, 0, g);
+  const wh = C(0.008, 0.008, 0.006, M.metalDark, 0, 0, 0, g, 12); wh.rotation.z = Math.PI / 2; wh.position.set(0, 0.044, -0.028);
+  return g;
+}
+function buildDeskMat(o) { // large felt desk mat 900 x 400 x 3
+  const g = obj('DeskMat', 36, o);
+  RB(0.9, 0.003, 0.4, 0.0012, std(0x1d1f22, 0.95), 0, 0.0015, 0, g);
+  return g;
+}
+function buildStickyNote(o) { // 75 x 75 sticky note pad / single note
+  const g = obj('StickyNote', 40, o);
+  B(0.075, o.pad ? 0.012 : 0.0004, 0.075, std(o.col || 0xe8d870, 0.9), 0, 0, 0, g);
+  return g;
+}
+function buildPen(o) { // ballpoint / pencil lying on the desk (~145-175 long)
+  const g = obj('Pen', 27, { real: [0.008, 0.008, o.l || 0.145], ...o });
+  const m = mesh(new THREE.CylinderGeometry(0.004, 0.004, o.l || 0.145, 8), std(o.col || 0x1d2a4a, 0.45), 0, 0.004, 0, g); m.rotation.x = Math.PI / 2;
+  return g;
+}
+function buildStapler(o) { // desk stapler ~130 x 40 x 55
+  const g = obj('Stapler', 41, o); const c = std(o.col || 0x2b2c30, 0.4, 0.2);
+  RB(0.13, 0.012, 0.036, 0.004, std(0x1a1a1c, 0.5), 0, 0.006, 0, g);
+  const arm = RB(0.125, 0.02, 0.032, 0.008, c, -0.002, 0.024, 0, g); arm.rotation.z = 0.04;
+  Bc(0.02, 0.012, 0.03, std(0x9a9a9a, 0.3, 0.8), -0.058, 0.016, 0, g);
+  return g;
+}
+function buildTapeDispenser(o) { // weighted tape dispenser ~150 x 80 x 60 with a roll
+  const g = obj('TapeDispenser', 42, o);
+  RB(0.15, 0.045, 0.06, 0.012, std(0x2e3034, 0.45), 0, 0.0225, 0, g);
+  const roll = mesh(new THREE.TorusGeometry(0.03, 0.009, 8, 20), std(0xd8c89a, 0.35, 0, { transparent: true, opacity: 0.85 }), -0.01, 0.06, 0, g); roll.scale.z = 1.9;
+  Bc(0.004, 0.02, 0.026, std(0x9a9a9a, 0.3, 0.8), 0.07, 0.05, 0, g);
+  return g;
+}
+function buildNotebook(o) { // open A5 notebook (two 148 x 210 pages), ruled, a few written lines
+  const g = obj('Notebook', 43, o);
+  RB(0.302, 0.004, 0.214, 0.002, std(0x2c3a52, 0.7), 0, 0.002, 0, g);
+  for (const sx of [-1, 1]) { const pg = Bc(0.146, 0.004, 0.208, M.ruled, sx * 0.074, 0.006, 0, g); pg.rotation.z = -sx * 0.035; }
+  Bc(0.006, 0.002, 0.208, std(0x8a8a8a, 0.5, 0.5), 0, 0.0045, 0, g);
+  return g;
+}
+function buildCart(o) { // utility cart, three trays, 350 W x 780 H x 450 D, casters
+  const g = obj('Cart', 45, o); const m = std(0x7d8884, 0.45, 0.35), w = 0.35, d = 0.45;
+  for (const [x, z] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) { C(0.009, 0.009, 0.74, m, x, 0.04, z, g, 8); C(0.018, 0.018, 0.03, M.plasticBlack, x, 0.0, z, g, 10); }
+  for (const y of [0.1, 0.42, 0.74]) { B(w, 0.004, d, m, 0, y, 0, g); for (const sz of [-1, 1]) B(w, 0.05, 0.004, m, 0, y, sz * d / 2, g); for (const sx of [-1, 1]) B(0.004, 0.05, d, m, sx * w / 2, y, 0, g); }
+  g.userData.top = 0.745;
+  return g;
+}
+function buildMousePad(o) { const g = obj('MousePad', null, { real: [0.3, 0.003, 0.25], ...o }); B(0.3, 0.003, 0.25, std(0x222428, 0.8), 0, 0, 0, g); return g; }
+function buildLaptop(o) { // MacBook Pro 14": 312.6 x 15.5 x 221.2 (lid open)
+  const g = obj('Laptop', 11, o);
+  const W = 0.3126, D = 0.2212, alu = std(0x1f2022, 0.4, 0.4);
+  RB(W, 0.0085, D, 0.004, alu, 0, 0.00425, 0, g);
+  const U = 0.0182;
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 14; c++) inst('key', g, -W / 2 + 0.022 + c * U + (r % 2) * 0.004, 0.0095, -D / 2 + 0.03 + r * U, U * 0.86, 0.0012, U * 0.86);
+  Bc(0.11, 0.0006, 0.07, std(0x2a2b2e, 0.3), 0, 0.0088, D / 2 - 0.05, g);
+  const lid = new THREE.Group(); lid.position.set(0, 0.0085, -D / 2); lid.rotation.x = -(o.lid ?? 0.32); g.add(lid);
+  RB(W, 0.215, 0.007, 0.004, alu, 0, 0.1075, -0.0035, lid);
+  mesh(new THREE.PlaneGeometry(W - 0.012, 0.2), M.screenOff, 0, 0.106, 0.0002, lid);
+  return g;
+}
+function buildPCTower(o) { // mid-tower 469 H x 215 W x 447 D
+  const g = obj('PC', 12, { name: 'PC_Tower', ...o });
+  B(0.215, 0.469, 0.447, M.beigeMetal, 0, 0, 0, g);
+  Bc(0.004, 0.4, 0.38, std(0x9a958a, 0.5, 0.3), 0.108, 0.235, 0, g);
+  for (let i = 0; i < 10; i++) Bc(0.18, 0.006, 0.004, std(0x55524c, 0.6), 0, 0.06 + i * 0.012, 0.224, g);
+  Bc(0.18, 0.08, 0.004, std(0x8f8a80, 0.5), 0, 0.4, 0.225, g);
+  C(0.006, 0.006, 0.003, std(0x5080c0, 0.3, 0, { emissive: 0x3060c0, emissiveIntensity: 1.0 }), 0.05, 0.43, 0.226, g, 10).rotation.x = Math.PI / 2;
+  return g;
+}
+function buildPCStand(o) { const g = obj('Cabinet', null, { name: 'PC_Stand', ...o }); B(0.3, 0.4, 0.46, M.deskBlack, 0, 0, 0, g); return g; }
+function buildWebcam(o) { const g = obj('Webcam', null, o); RB(0.09, 0.03, 0.03, 0.01, M.plasticBlack, 0, 0.015, 0, g); C(0.009, 0.009, 0.004, std(0x111a22, 0.1, 0.5), 0, 0, 0, g, 12).rotation.x = Math.PI / 2; g.children[1].position.set(0, 0.015, 0.016); return g; }
+function buildCable(o) { // power Ø7 / USB-C Ø4
+  const g = obj('Cable', 32, { real: [o.r * 2, null, null], ...o });
+  tube(o.pts, o.r, o.mat || M.plasticBlack, g, o.seg || 40);
+  return g;
+}
+function buildPowerStrip(o) { const g = obj('PowerStrip', null, o); RB(0.3, 0.035, 0.055, 0.008, M.white, 0, 0.0175, 0, g); for (let i = 0; i < 4; i++) Bc(0.025, 0.004, 0.02, std(0x9a9a98, 0.6), -0.1 + i * 0.065, 0.036, 0, g); return g; }
+function buildDeskLamp(o) { // black architect lamp: base Ø150, arm ~0.45, shade Ø120
+  const g = obj('DeskLamp', 22, o); const mat = M.plasticBlack, k = 1 / (o.s || 1); // base stays Ø150 when the lamp is scaled up
+  C(0.075 * k, 0.075 * k, 0.025, mat, 0, 0, 0, g);
+  const a1 = C(0.007, 0.007, 0.42, mat, 0, 0, 0, g, 8); a1.position.set(0.0, 0.22, 0.07); a1.rotation.x = 0.35;
+  const a2 = C(0.007, 0.007, 0.4, mat, 0, 0, 0, g, 8); a2.position.set(0, 0.45, 0.28); a2.rotation.x = -1.2;
+  for (const p of [[0, 0.03, 0], [0, 0.41, 0.14]]) { const j = mesh(new THREE.SphereGeometry(0.015, 10, 8), M.metalDark, ...p, g); }
+  const sh = new THREE.LatheGeometry([new V2(0.001, 0.0), new V2(0.025, 0), new V2(0.035, -0.04), new V2(0.057, -0.12), new V2(0.06, -0.13)], 22);
+  const hd = mesh(sh, std(0x161616, 0.45, 0.2, { side: THREE.DoubleSide }), 0, 0.5, 0.45, g); hd.rotation.x = 0.6;
+  const lab = Bc(0.035, 0.03, 0.002, M.red, 0, 0.46, 0.43, g); lab.rotation.x = 0.6;
+  return g;
+}
+function rod(a, b, r, mat, p) { // cylinder from point a to point b
+  const va = new V3(...a), vb = new V3(...b), m = mesh(new THREE.CylinderGeometry(r, r, va.distanceTo(vb), 10), mat, 0, 0, 0, p);
+  m.position.copy(va).add(vb).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), vb.clone().sub(va).normalize()); return m;
+}
+function buildCreamLamp(o) { // cream articulated lamp: round weighted base, two-segment arm, cone shade Ø150
+  const g = obj('DeskLamp', 23, { real: [0.17, null, null], ...o });
+  const cr = M.cream, jt = std(0xcfc6ae, 0.45, 0.2);
+  C(0.085, 0.09, 0.03, cr, 0, 0, 0, g, 32); C(0.07, 0.085, 0.008, cr, 0, 0.03, 0, g, 32);       // weighted base
+  RB(0.024, 0.008, 0.016, 0.003, std(0x2c2c2c, 0.5), 0.035, 0.04, 0.04, g);                     // switch
+  C(0.016, 0.02, 0.03, cr, 0, 0.035, 0, g, 14);
+  const p0 = [0, 0.06, 0], p1 = [0, 0.34, 0.07], p2 = [0, 0.43, -0.2];
+  rod(p0, p1, 0.008, cr, g); rod([0.018, 0.07, 0], [0.018, 0.33, 0.07], 0.003, jt, g);           // lower arm + spring rod
+  rod(p1, p2, 0.007, cr, g);                                                                    // upper arm
+  for (const q of [p0, p1, p2]) mesh(new THREE.SphereGeometry(0.014, 12, 8), jt, ...q, g);
+  const sh = new THREE.LatheGeometry([new V2(0.016, 0.02), new V2(0.022, 0), new V2(0.045, -0.06), new V2(0.068, -0.13), new V2(0.075, -0.15), new V2(0.073, -0.152)], 28);
+  const hd = mesh(sh, std(0xe6dcc0, 0.3, 0.55, { side: THREE.DoubleSide }), p2[0], p2[1], p2[2], g); hd.rotation.x = 0.65; // cream enamelled metal
+  const inner = mesh(sh, std(0xfff4dc, 0.6, 0, { side: THREE.BackSide, emissive: 0xffe8c0, emissiveIntensity: 0.55 }), 0, 0, 0, hd); inner.scale.setScalar(0.96); // lit inside of the cone
+  const bulb = mesh(new THREE.SphereGeometry(0.022, 12, 8), std(0xfff6e0, 0.4, 0, { emissive: 0xfff2d8, emissiveIntensity: 2.2 }), 0, -0.08, 0, hd);
+  return g;
+}
+function buildCorkBoard(o) { // 450 x 600 on an easel frame
+  const g = obj('CorkBoard', 34, o);
+  const fr = B(0.47, 0.62, 0.02, M.woodL, 0, 0, 0, g); fr.rotation.x = -0.12;
+  const c = mesh(new THREE.PlaneGeometry(0.45, 0.6), M.cork, 0, 0.31, 0.048, g); c.rotation.x = -0.12;
+  return g;
+}
+
+// ================================================================== builders: small props
+function buildMug(o) { // 11 oz mug Ø82 x 95
+  const g = obj('Mug', 19, o); const mat = o.mat || M.ceramicW;
+  C(0.041, 0.039, 0.095, mat, 0, 0, 0, g, 22);
+  const t = mesh(new THREE.CircleGeometry(0.037, 18), o.inner || M.coffee, 0, 0.085, 0, g); t.rotation.x = -Math.PI / 2;
+  const h = mesh(new THREE.TorusGeometry(0.026, 0.007, 6, 14, Math.PI), mat, 0.041, 0.048, 0, g); h.rotation.z = -Math.PI / 2;
+  return g;
+}
+function buildCan(o) { // 350 ml Ø66 x 122
+  const g = obj('Can', 20, o);
+  C(0.033, 0.033, 0.11, o.mat, 0, 0.006, 0, g, 18); C(0.028, 0.033, 0.006, M.steel, 0, 0.116, 0, g, 18); C(0.03, 0.03, 0.006, M.steel, 0, 0, 0, g, 18);
+  return g;
+}
+function buildBottle(o) { // 500 ml PET Ø65 x 205 (or other bottles via h / r)
+  const h = o.h || 0.205, r = o.r || 0.0325;
+  const g = obj('Bottle', 21, { real: [r * 2, h, r * 2], ...o });
+  const pts = [new V2(0.001, 0), new V2(r, 0), new V2(r, h * 0.7), new V2(r * 0.45, h * 0.86), new V2(r * 0.4, h * 0.95), new V2(0.001, h * 0.95)];
+  mesh(new THREE.LatheGeometry(pts, 18), o.mat, 0, 0, 0, g);
+  C(r * 0.42, r * 0.42, h * 0.08, o.cap || M.plasticWhite, 0, h * 0.93, 0, g, 12);
+  return g;
+}
+function buildThermos(o) { const g = obj('Bottle', 21, { real: [0.066, 0.19, 0.066], ...o }); C(0.033, 0.033, 0.19, M.steel, 0, 0, 0, g, 16); C(0.03, 0.03, 0.03, M.plasticBlack, 0, 0.19, 0, g, 16); return g; }
+function buildCardboardBox(o) { // Japanese 80-size 300x250x250 / 100-size 400x300x300; corrugated board ~4 mm
+  const sz = o.size === 80 ? [0.3, 0.25, 0.25] : o.size === 100 ? [0.4, 0.3, 0.3] : [o.w, o.h, o.d];
+  const [w, h, d] = sz, mat = o.mat || M.card, kraft = mat === M.card || mat === M.cardDark;
+  const g = obj('Box', 28, { real: o.size ? sz : [w, h, d], ...o });
+  RB(w, h, d, 0.004, mat, 0, h / 2, 0, g);                                                         // creased edges
+  if (!o.flaps) Bc(0.0025, 0.0008, d - 0.008, M.cardSeam, 0, h + 0.0003, 0, g);                    // gap where the long flaps meet
+  if (o.tape !== false && !o.flaps) {
+    Bc(0.048, 0.001, d + 0.002, M.tapeBrown, 0, h + 0.0009, 0, g);
+    for (const sz2 of [-1, 1]) Bc(0.048, 0.06, 0.001, M.tapeBrown, 0, h - 0.03, sz2 * (d / 2 + 0.0008), g); // tape tails down front and back
+  }
+  if (kraft && o.print !== false) { const pr = mesh(new THREE.PlaneGeometry(Math.min(d * 0.8, 0.22), Math.min(h * 0.45, 0.11)), M.boxPrint, w / 2 + 0.0015, h * 0.62, 0, g); pr.rotation.y = Math.PI / 2; pr.userData.noMerge = true; }
+  if (o.label) mesh(new THREE.PlaneGeometry(Math.min(w, 0.16), Math.min(h * 0.5, 0.12)), M.label, 0.02, h * 0.42, d / 2 + 0.0015, g);
+  if (o.flaps) { // four flaps hinged on the top edges, opened outward; cut edges show the flutes
+    const fmat = [M.flute, M.flute, mat, mat, M.flute, M.flute], th = 0.004;
+    const flap = (fw, fd, px, pz, axis, sign, ang, ox, oz) => {
+      const pv = new THREE.Group(); pv.position.set(px, h, pz); g.add(pv);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(fw, th, fd), fmat); m.position.set(ox, th / 2, oz); pv.add(m);
+      pv.rotation[axis] = sign * ang;
+    };
+    const a0 = o.flapAngle || [1.9, 2.4];  // pass [2.5, 2.9] for flaps hanging down the sides
+    flap(w - 0.004, d / 2, 0, d / 2, 'x', 1, R(...a0), 0, -d / 4);
+    flap(w - 0.004, d / 2, 0, -d / 2, 'x', -1, R(...a0), 0, d / 4);
+    flap(w / 2, d - 0.004, w / 2, 0, 'z', -1, R(...a0), -w / 4, 0);
+    flap(w / 2, d - 0.004, -w / 2, 0, 'z', 1, R(...a0), w / 4, 0);
+  }
+  return g;
+}
+function buildKitBox(o) { // "UNIT-04" model-kit box
+  const g = obj('Box', 28, { name: 'Box_Unit04', real: [0.44, 0.13, 0.4], ...o });
+  const ub = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.13, 0.44), [M.unitSide, M.unitSide, M.unit, M.unitSide, M.unitSide, M.unitSide]);
+  ub.position.set(0, 0.065, 0); ub.rotation.y = -Math.PI / 2; g.add(ub);
+  return g;
+}
+// paper stack (ISO 216 A4, or A3 with o.a3): layers of thin bundles and single loose sheets, each offset and turned a little.
+// o.messy 0..1 = how loose the pile is; some sheets curl, a few are yellowed
+function buildPaperStack(o) {
+  const n0 = o.sheets || 100, messy = o.messy ?? (n0 > 300 ? 0.7 : 0.35);
+  const w = o.w || (o.a3 ? 0.297 : 0.21), d = o.d || (o.a3 ? 0.42 : 0.297), j = (o.jit ?? 0.002) + 0.0055 * messy;
+  const g = obj('PaperStack', 13, { real: [w, n0 * 0.0001, d], ...o });
+  let y = 0, left = n0;
+  // cream / grey-white, a few yellowed sheets; never pure white
+  const tint = () => { if (rnd() < 0.1 * messy + 0.02) { const v = R(0.8, 0.86); return new THREE.Color(v, v * 0.95, v * 0.8); } const v = R(0.78, 0.88); return new THREE.Color(v, v * 0.985, v * 0.93); };
+  while (left > 0) {
+    const turn = 0;
+    const ox = R(-j, j), oz = R(-j, j), ry = R(-0.025, 0.025) * (0.3 + messy) + turn;
+    if (n0 > 30 && rnd() < 0.05) { // a stray sheet sticking out of the pile
+      const a = rnd() * Math.PI * 2, out = R(0.02, 0.045);
+      inst('curl', g, Math.cos(a) * out, y + 0.0002, Math.sin(a) * out, w, 1, d, 0, ry + R(-0.12, 0.12), 0, tint()); y += 0.0011; left -= 1; continue;
+    }
+    if (rnd() < 0.14 * messy + 0.03) { // one loose sheet, curled
+      inst('curl', g, ox, y + 0.0002, oz, w, 1, d, 0, ry, 0, tint()); y += 0.0011; left -= 1;
+    } else {
+      const n = Math.min(left, Math.round(R(10, 45))), t = n * 0.0001; left -= n;
+      inst('sheets', g, ox, y + t / 2, oz, w, t, d, 0, ry, 0, tint()); y += t;
+    }
+  }
+  g.userData.top = y;
+  return g;
+}
+function buildJar(o) { // small glass jar Ø70 x 90 with a metal lid
+  const g = obj('Jar', 35, o);
+  const pts = [new V2(0.001, 0), new V2(0.033, 0), new V2(0.035, 0.01), new V2(0.035, 0.07), new V2(0.03, 0.078), new V2(0.03, 0.08), new V2(0.001, 0.08)];
+  mesh(new THREE.LatheGeometry(pts, 18), std(0xc9d2c8, 0.12, 0, { transparent: true, opacity: 0.55 }), 0, 0, 0, g);
+  C(0.028, 0.026, 0.035, std(0x6b4a2a, 0.7), 0, 0.004, 0, g, 14);        // contents
+  C(0.032, 0.032, 0.012, std(0xb8b2a6, 0.35, 0.7), 0, 0.08, 0, g, 18);  // lid
+  return g;
+}
+function buildPenPot(o) { // pen pot with ~20 pencils (175 x Ø7), pens and brushes
+  const g = obj('PenPot', 27, { real: [0.1, 0.12, 0.1], ...o });
+  const pts = []; for (let i = 0; i <= 12; i++) pts.push(new V2(0.045 + (i % 2) * 0.003, i * 0.01)); pts.unshift(new V2(0.001, 0));
+  mesh(new THREE.LatheGeometry(pts, 24), M.ceramicW, 0, 0, 0, g);
+  const cols = [0xc9a060, 0xd04030, 0x2f4f8f, 0x222222, 0xd8c050, 0x3a7a4a, 0x8a5a30, 0xe8e2d0];
+  for (let i = 0; i < 20; i++) {
+    const a = i * 2.4 + R(0, 0.3), r = R(0.006, 0.034), tilt = 0.05 + r * 5, len = pick([0.175, 0.175, 0.16, 0.14, 0.19, 0.2]);
+    const brush = i % 5 === 4;
+    const sg = new THREE.Group(); sg.position.set(Math.cos(a) * r, 0.035, Math.sin(a) * r); sg.rotation.set(Math.sin(a) * tilt, 0, -Math.cos(a) * tilt); g.add(sg); // lean outward from the centre
+    inst('pencil', sg, 0, len / 2, 0, brush ? 0.005 : 0.007, len, brush ? 0.005 : 0.007, 0, 0, 0, pick(cols));
+    if (brush) { inst('pencil', sg, 0, len + 0.007, 0, 0.0065, 0.014, 0.0065, 0, 0, 0, 0xb8b8b0); inst('pencil', sg, 0, len + 0.02, 0, 0.005, 0.012, 0.005, 0, 0, 0, 0x2a2018); }
+    else inst('pencil', sg, 0, len + 0.006, 0, 0.004, 0.012, 0.004, 0, 0, 0, 0xd8b088); // sharpened tip
+  }
+  return g;
+}
+function buildKaiju(o) { // sofubi kaiju ~170: upright on thick legs + tail, small arms, snout, 3 rows of dorsal plates
+  const g = obj('Figure', 25, { real: [null, 0.17, null], ...o });
+  const k = new THREE.Group(); g.add(k); const D = M.dino, P = M.dinoSpike;
+  const ell = (x, y, z, sx, sy, sz, m = D, rx = 0) => { const e = mesh(new THREE.SphereGeometry(1, 14, 10), m, x, y, z, k); e.scale.set(sx, sy, sz); e.rotation.x = rx; return e; };
+  for (const sx of [-1, 1]) {
+    ell(sx * 0.022, 0.042, -0.004, 0.019, 0.028, 0.024);                                   // thigh
+    C(0.011, 0.013, 0.03, D, sx * 0.025, 0.004, 0.008, k, 10);                              // shin
+    const ft = mesh(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), D, sx * 0.026, 0, 0.016, k); ft.scale.set(0.015, 0.009, 0.024); // foot
+    for (const t of [-1, 0, 1]) { const c = mesh(new THREE.ConeGeometry(0.0025, 0.007, 5), P, sx * 0.026 + t * 0.007, 0.003, 0.038, k); c.rotation.x = Math.PI / 2; } // claws
+    const ar = mesh(new THREE.CapsuleGeometry(0.005, 0.02, 4, 6), D, sx * 0.029, 0.094, 0.022, k); ar.rotation.set(1.0, 0, sx * 0.35); // arm
+  }
+  ell(0, 0.078, 0, 0.032, 0.05, 0.03, D, 0.15);                                             // body
+  ell(0, 0.072, 0.014, 0.022, 0.038, 0.02, M.dinoBelly, 0.15);                              // belly
+  ell(0, 0.118, 0.008, 0.021, 0.022, 0.021);                                                 // neck
+  ell(0, 0.14, 0.016, 0.02, 0.018, 0.023);                                                   // head
+  ell(0, 0.134, 0.038, 0.013, 0.01, 0.017);                                                  // snout
+  ell(0, 0.126, 0.03, 0.012, 0.006, 0.015);                                                  // jaw
+  for (const sx of [-1, 1]) mesh(new THREE.SphereGeometry(0.0032, 6, 6), M.plasticBlack, sx * 0.012, 0.146, 0.033, k); // eyes
+  const tail = []; for (let i = 0; i <= 8; i++) { const t = i / 8; tail.push([0, 0.05 - 0.044 * t + 0.01 * Math.sin(t * 3), -0.026 - 0.1 * t]); }
+  tail.forEach(([x, y, z], i) => mesh(new THREE.SphereGeometry(0.02 * (1 - i / 8 * 0.8), 10, 8), D, x, y, z, k));
+  // dorsal plates along the back from the head down the tail, three rows (centre row taller)
+  for (let i = 0; i < 11; i++) {
+    const t = i / 10, y = 0.15 - 0.1 * t - (t > 0.5 ? (t - 0.5) * 0.08 : 0), z = 0.004 - 0.016 - 0.105 * t, s = 0.017 * (1 - 0.55 * t);
+    for (const row of [-1, 0, 1]) {
+      const pl = mesh(new THREE.ConeGeometry(s * (row ? 0.65 : 1), s * (row ? 1.3 : 1.8), 4), P, row * 0.007, y + s * 0.4, z, k);
+      pl.scale.z = 0.35; pl.rotation.set(-0.5 - t * 0.6, Math.PI / 4, row * 0.25);
+    }
+  }
+  return g;
+}
+function buildRobot(o) { // 1/144-class robot figure ~130 on a clear display base, wide stance
+  const g = obj('Figure', 25, { real: [null, 0.13, null], ...o });
+  const k = new THREE.Group(); k.scale.setScalar(0.13 / 0.18); g.add(k); const W = M.robot, J = M.robotJoint;
+  C(0.032, 0.032, 0.004, M.standClear, 0, 0, 0, k, 24);                                    // display base
+  const box = (w, h, d, x, y, z, m = W, rz = 0, rx = 0) => { const b = Bc(w, h, d, m, x, y, z, k); b.rotation.set(rx, 0, rz); return b; };
+  const ball = (r, x, y, z) => mesh(new THREE.SphereGeometry(r, 8, 6), J, x, y, z, k);
+  for (const sx of [-1, 1]) {
+    box(0.016, 0.008, 0.03, sx * 0.024, 0.008, 0.006, W, sx * 0.08);                         // foot
+    box(0.013, 0.046, 0.016, sx * 0.022, 0.036, 0, W, sx * 0.1);                              // shin
+    ball(0.0065, sx * 0.02, 0.061, 0.003);                                                     // knee
+    box(0.014, 0.04, 0.016, sx * 0.017, 0.084, 0, W, sx * 0.08);                              // thigh
+    ball(0.0065, sx * 0.026, 0.15, 0);                                                         // shoulder joint
+    box(0.019, 0.015, 0.023, sx * 0.033, 0.155, 0, W, sx * 0.2);                              // shoulder armour
+    box(0.01, 0.03, 0.011, sx * 0.034, 0.131, 0, W, sx * 0.15);                               // upper arm
+    ball(0.0055, sx * 0.037, 0.113, 0.002);                                                    // elbow
+    box(0.012, 0.03, 0.013, sx * 0.039, 0.096, 0.005, W, sx * 0.06, -0.25);                   // forearm
+    box(0.009, 0.011, 0.01, sx * 0.04, 0.077, 0.01, J);                                       // hand
+  }
+  box(0.034, 0.016, 0.02, 0, 0.108, 0); ball(0.008, 0, 0.12, 0);                             // hips, waist
+  box(0.04, 0.032, 0.024, 0, 0.138, 0);                                                      // chest
+  box(0.026, 0.006, 0.002, 0, 0.142, 0.013, M.blue);                                         // chest vent
+  box(0.026, 0.024, 0.01, 0, 0.138, -0.016, J);                                              // backpack
+  C(0.004, 0.004, 0.008, J, 0, 0.154, 0, k, 8);                                              // neck
+  box(0.016, 0.016, 0.018, 0, 0.169, 0);                                                     // head
+  box(0.013, 0.004, 0.002, 0, 0.17, 0.0095, M.plasticBlack);                                 // visor
+  for (const sx of [-1, 1]) box(0.002, 0.012, 0.002, sx * 0.005, 0.18, 0.007, M.yellowAccent, -sx * 0.6); // V-fin
+  return g;
+}
+function buildBust(o) { // plaster bust ~170: plinth, chest + shoulders, neck, head turned slightly, curly hair, nose, brow
+  const g0 = obj('Bust', 26, o), g = new THREE.Group(); g.scale.setScalar(0.17 / 0.205); g0.add(g);
+  const P = M.plaster;
+  Bc(0.075, 0.03, 0.065, P, 0, 0.015, 0, g); Bc(0.06, 0.012, 0.05, P, 0, 0.036, 0, g);                 // plinth
+  mesh(new THREE.SphereGeometry(1, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), P, 0, 0.042, 0, g).scale.set(0.07, 0.07, 0.042); // chest + shoulders
+  for (const sx of [-1, 1]) mesh(new THREE.SphereGeometry(0.026, 12, 8), P, sx * 0.05, 0.09, -0.004, g).scale.set(1, 0.7, 0.9);
+  C(0.016, 0.02, 0.045, P, 0, 0.095, 0.002, g, 14);                                                       // neck
+  const hd = new THREE.Group(); hd.position.set(0, 0.155, 0.004); hd.rotation.y = 0.35; g.add(hd);
+  mesh(new THREE.SphereGeometry(1, 20, 16), P, 0, 0, 0, hd).scale.set(0.028, 0.036, 0.032);              // head
+  mesh(new THREE.SphereGeometry(1, 12, 8), P, 0, -0.022, 0.012, hd).scale.set(0.018, 0.014, 0.018);      // jaw
+  const nose = mesh(new THREE.ConeGeometry(0.0055, 0.016, 6), P, 0, 0.0, 0.034, hd); nose.rotation.x = Math.PI / 2 + 0.3;
+  Bc(0.036, 0.006, 0.008, P, 0, 0.01, 0.027, hd);                                                         // brow
+  for (let i = 0; i < 14; i++) { const a = rnd() * Math.PI * 2, b = R(0.2, 1.2); mesh(new THREE.IcosahedronGeometry(R(0.008, 0.012), 0), P, Math.cos(a) * Math.sin(b) * 0.028, Math.cos(b) * 0.034 + 0.006, -Math.abs(Math.sin(a)) * Math.sin(b) * 0.03 + 0.004, hd); } // curls
+  return g0;
+}
+function buildController(o) { // DualSense 160 x 66 x 106
+  const g0 = obj('Controller', 24, o), g = new THREE.Group(); g.scale.setScalar(0.87); g0.add(g);
+  RB(0.16, 0.035, 0.07, 0.014, M.white, 0, 0.03, -0.01, g);
+  for (const sx of [-1, 1]) { const gr = mesh(new THREE.CapsuleGeometry(0.022, 0.05, 4, 8), M.white, sx * 0.057, 0.025, 0.03, g); gr.rotation.x = Math.PI / 2 - 0.25; gr.rotation.z = sx * 0.3; C(0.01, 0.01, 0.012, std(0x2b2c30, 0.5), sx * 0.03, 0.04, 0.015, g, 10); }
+  Bc(0.05, 0.004, 0.03, std(0x1b1c1f, 0.4), 0, 0.048, -0.015, g);
+  return g0;
+}
+function buildPhone(o) { const g = obj('Phone', 44, { real: [0.071, 0.008, 0.147], ...o }); RB(0.071, 0.008, 0.147, 0.006, std(0x9aa0a8, 0.3, 0.5), 0, 0.004, 0, g); return g; }
+function buildTissueBox(o) { const g = obj('TissueBox', null, { real: [0.24, 0.07, 0.12], ...o }); B(0.24, 0.07, 0.12, M.white, 0, 0, 0, g); Bc(0.06, 0.03, 0.04, M.white, 0, 0.08, 0, g); return g; }
+function buildExtDrive(o) { const g = obj('ExtDrive', null, o); RB(0.12, 0.035, 0.08, 0.008, std(0x2a2c30, 0.4), 0, 0.0175, 0, g); return g; }
+function buildSnackBox(o) { const g = obj('SnackBox', null, o); B(0.12, 0.08, 0.09, M.orange, 0, 0, 0, g); B(0.12, 0.004, 0.09, M.white, 0, 0.08, 0, g); return g; }
+function buildBin(o) { // Ø260 x 300
+  const g = obj('Bin', 33, o);
+  const pts = [new V2(0.001, 0), new V2(0.11, 0), new V2(0.13, 0.3), new V2(0.126, 0.3), new V2(0.106, 0.004), new V2(0.001, 0.004)];
+  mesh(new THREE.LatheGeometry(pts, 22), M.binGrey, 0, 0, 0, g);
+  return g;
+}
+function buildCrumple(o) { const g = obj('PaperBall', null, o); const m = mesh(new THREE.IcosahedronGeometry(o.r || 0.05, 1), M.paper, 0, (o.r || 0.05) * 0.6, 0, g); m.scale.set(1, 0.7, 1); m.rotation.set(rnd() * 3, rnd() * 3, 0); return g; }
+function buildPaperBag(o) {
+  const g = obj('PaperBag', null, o); const w = o.w, h = o.h, d = o.d;
+  for (const [px, pz, ry, ww] of [[0, d / 2, 0, w], [0, -d / 2, 0, w], [w / 2, 0, Math.PI / 2, d], [-w / 2, 0, Math.PI / 2, d]]) { const pl = mesh(new THREE.PlaneGeometry(ww, h), M.kraft, px, h / 2, pz, g); pl.rotation.y = ry; }
+  const bt = mesh(new THREE.PlaneGeometry(w, d), M.kraft, 0, 0.002, 0, g); bt.rotation.x = -Math.PI / 2;
+  for (const pz of [d / 2, -d / 2]) mesh(new THREE.TorusGeometry(w * 0.22, 0.004, 4, 12, Math.PI), M.kraft, 0, h, pz, g);
+  return g;
+}
+function buildToteBag(o) { const g = obj('Bag', null, o); RB(0.34, 0.22, 0.26, 0.06, M.navy, 0, 0.11, 0, g); tube([[-0.08, 0.22, 0], [-0.04, 0.29, 0], [0.04, 0.29, 0], [0.08, 0.22, 0]], 0.012, M.plasticBlack, g, 10); return g; }
+function buildCloth(o) { const g = obj('Cloth', null, o); lumpy(g, 0, 0, 0, o.sx, o.sy, o.sz, o.mat); return g; }
+function buildSubwoofer(o) { const g = obj('UPS', null, o); B(0.2, 0.45, 0.42, M.plasticBlack, 0, 0, 0, g); return g; }
+function buildToolTray(o) { // cream tray with tools on the sill
+  const g = obj('ToolTray', null, o); B(0.24, 0.08, 0.14, M.cream, 0, 0, 0, g);
+  const it = [[-0.08, 0.1, -0.03, M.plasticBlack], [-0.04, 0.12, 0.02, M.steel], [0.0, 0.09, -0.02, M.white], [0.04, 0.11, 0.03, M.plasticGrey], [0.08, 0.1, -0.01, M.steel]];
+  for (const [x, h, z, m] of it) C(0.008, 0.008, h, m, x, 0.03, z, g, 8);
+  return g;
+}
+function buildPlant(o) { const g = obj('Plant', null, o); C(0.035, 0.03, 0.05, std(0x55784a, 0.6), 0, 0, 0, g, 14); return g; }
+function lumpy(p, x, y, z, sx, sy, sz, mat) {
+  const geo = new THREE.IcosahedronGeometry(1, 3); const pa = geo.attributes.position;
+  const ph = [rnd() * 6, rnd() * 6, rnd() * 6];
+  for (let i = 0; i < pa.count; i++) { const v = new V3().fromBufferAttribute(pa, i); const n = 1 + 0.22 * Math.sin(v.x * 3 + ph[0]) * Math.sin(v.y * 4 + ph[1]) + 0.15 * Math.sin(v.z * 5 + ph[2]); v.multiplyScalar(n); pa.setXYZ(i, v.x, v.y, v.z); }
+  geo.computeVertexNormals();
+  const m = mesh(geo, mat, x, y, z, p); m.scale.set(sx, sy, sz); m.rotation.y = rnd() * 3; return m;
+}
+
+// ================================================================== books
+// real formats: bunko A6 105x148, shiroku 127x188, A4 magazine 210x297, A4 book, A4 binder 285x320
+const FMT = {
+  bunko: { h: 0.148, d: 0.105, t: [0.008, 0.025], row: 14 },
+  shiroku: { h: 0.188, d: 0.127, t: [0.015, 0.035], row: 15 },
+  mag: { h: 0.297, d: 0.21, t: [0.005, 0.01], row: 16 },
+  a4: { h: 0.297, d: 0.21, t: [0.015, 0.04], row: 16 },
+  binder: { h: 0.32, d: 0.285, t: [0.05, 0.08], row: 16, binder: true },
+};
+const SERIES = [
+  ['#8c5a3c', '#97654a'], ['#b07a4a', '#a87048'], ['#6e3b2e', '#7a4434'], ['#c9a66b', '#bf9c62'], ['#5a6b4a', '#64744f'], ['#9a8f7a', '#a39882'],
+  ['#d8c8a8', '#cdbd9c', '#e0d2b4'], ['#4a3a2e', '#54443a'], ['#a8584a', '#b0624e'], ['#7a6a5a', '#857565'], ['#3e4a5a', '#4a5868'], ['#c7b48a', '#d1bf96'],
+  ['#e9e5da', '#e3ddcf', '#efece4'], ['#2b3a55', '#31425f', '#26344c'], ['#8a2a25', '#94302a', '#7e2620'], ['#d9cfb6', '#cfc4a8', '#e0d7c0'],
+  ['#3d3f44', '#45474c', '#2f3135'], ['#6b7a6a', '#738270', '#5f6d5e'], ['#b9a57a', '#c2ae84', '#ad9a70'], ['#1f2630', '#262e3a'],
+  ['#a8b4c0', '#b2bdc8'], ['#c23a2a', '#e6e2d4', '#2f4f7f'], ['#f1eee7', '#d6d2c6', '#7a5a3a'], ['#d8b84a', '#e0c25a'], ['#4d6e8a', '#55789a'],
+];
+const BINDC = ['#ecebe5', '#2d4a7a', '#e3e0d6', '#3a3a3a', '#c8bfa8', '#294477'];
+// one book = one named group (Book_###) holding one instanced block; local x = thickness, y = height, z = depth, spine at +z
+function buildBook(o) {
+  const f = FMT[o.fmt];
+  const g = obj('Book', f.row, { real: o.flat ? [f.h, o.t, f.d] : [o.t, f.h, f.d], ...o });
+  g.userData.inv.fmt = o.fmt;
+  const kind = f.binder ? 'binder' : 'book' + (o.design ?? 0);
+  if (o.flat) inst(kind, g, 0, o.t / 2, 0, o.t, f.h, f.d, 0, 0, Math.PI / 2, o.color);
+  else inst(kind, g, 0, f.h / 2, 0, o.t, f.h, f.d, 0, 0, 0, o.color);
+  return g;
+}
+function buildBookend(o) { // steel L bookend 150 tall, 120 deep
+  const g = obj('Bookend', null, { real: [0.1, 0.15, 0.12], ...o });
+  const s = o.side || 1; // +1: books on the -x side
+  Bc(0.0015, 0.15, 0.12, M.bookend, 0, 0.075, 0, g);
+  Bc(0.1, 0.0015, 0.12, M.bookend, -s * 0.05, 0.00075, 0, g);
+  return g;
+}
+// shelve a compartment neatly: series runs flush to the front edge, a bookend or a leaning book where a row ends, some flat stacks
+function shelve(p, cell, opt = {}) {
+  const { x0, x1, y, h, dep } = cell;
+  const fmts = Object.keys(FMT).filter(k => FMT[k].h <= h - 0.012 && FMT[k].d <= dep - 0.01 && (opt.binders !== false || k !== 'binder'));
+  if (!fmts.length) return;
+  const zf = dep - 0.012;
+  const fill = opt.fill ?? R(0.72, 0.97);
+  let x = x0 + 0.004, end = x0 + (x1 - x0) * fill;
+  const pref = opt.fmts ? fmts.filter(k => opt.fmts.includes(k)) : fmts;
+  const pool = pref.length ? pref : fmts;
+  let last = null;
+  if (opt.boxFirst && (x1 - x0) > 0.3 && h > 0.2) { // a box in the compartment instead of books
+    buildCardboardBox({ p, x: x0 + 0.155, y, z: zf - 0.13, size: 80, ry: 0, tape: false, label: rnd() < 0.5 }); return;
+  }
+  while (x < end) {
+    let fk = pool[Math.floor(rnd() * pool.length)], f = FMT[fk];
+    const ser = pick(SERIES), design = Math.floor(rnd() * 4), n = Math.floor(R(3, f.binder ? 5 : 12));
+    const tBase = R(f.t[0], f.t[1]);
+    if (opt.flatChance && rnd() < opt.flatChance && x + f.h + 0.01 < x1) { // flat stack, spines out
+      let yy = y; const cnt = Math.floor(R(2, 6));
+      for (let i = 0; i < cnt && yy + 0.04 < y + h; i++) { const t = R(f.t[0], f.t[1]); buildBook({ p, fmt: fk, t, flat: true, x: x + f.h / 2, y: yy, z: zf - f.d / 2 + R(-0.004, 0.002), ry: R(-0.03, 0.03), color: pick(ser), design }); yy += t; }
+      x += f.h + 0.008; last = null; continue;
+    }
+    for (let i = 0; i < n && x < end; i++) {
+      if (opt.mix && i > 0 && rnd() < opt.mix) { fk = pool[Math.floor(rnd() * pool.length)]; f = FMT[fk]; } // mixed shelf: next book in another real format
+      const t = Math.min(f.t[1], Math.max(f.t[0], (opt.mix ? R(f.t[0], f.t[1]) : tBase) * R(0.8, 1.2)));
+      if (x + t > x1 - 0.002) { end = x; break; }
+      const col = f.binder ? pick(BINDC) : (opt.mix && rnd() < 0.5 ? pick(pick(SERIES)) : pick(ser));
+      buildBook({ p, fmt: fk, t, x: x + t / 2, y, z: zf - f.d / 2, color: col, design });
+      x += t + 0.0008; last = { f, fk, t, col, design };
+    }
+  }
+  // end of the row: leaning book, bookend, or nothing (the row reaches the side panel)
+  const gap = x1 - x;
+  if (last && gap > 0.06 && rnd() < 0.5) {
+    const f = last.f, t = R(f.t[0], f.t[1]), th = Math.min(0.42, Math.asin(Math.min(0.9, (gap - t - 0.01) / f.h)) * R(0.5, 0.9));
+    if (th > 0.08) {
+      // group origin = bottom centre; leaning left it rests on its bottom-left edge, top-left edge on the last upright book
+      const b = buildBook({ p, fmt: last.fk, t, x: x + t / 2 * Math.cos(th) + f.h * Math.sin(th), y: y + t / 2 * Math.sin(th), z: zf - f.d / 2, color: last.col, design: last.design });
+      b.rotation.z = th; return;
+    }
+  }
+  if (last && gap > 0.11 && last.f.h > 0.14 && !last.f.binder) buildBookend({ p, x: x + 0.001, y, z: zf - 0.06, side: 1 });
+}
+
+// ================================================================== scene assembly
+buildRoomShell();
+buildWindowMain();
+buildWindowLeft();
+// blinds: left pane raised (frosted glass visible), middle and right panes lowered with slats tilted
+{
+  const top = WY1 - 0.055, drop = WY1 - WY0 - 0.06;
+  buildBlind({ name: 'Blind_Window_Pane1', w: MU1 - WX0 - 0.08, drop, raised: true, x: (WX0 + MU1) / 2, y: top, z: -0.03 });
+  buildBlind({ name: 'Blind_Window_Pane2', w: MU2 - MU1 - 0.06, drop, tilt: 0.64, x: (MU1 + MU2) / 2, y: top, z: -0.03 });
+  buildBlind({ name: 'Blind_Window_Pane3', w: WX1 - MU2 - 0.06, drop, tilt: 0.64, x: (MU2 + WX1) / 2, y: top, z: -0.03 });
+  buildBlind({ name: 'Blind_LeftWindow', w: LZ1 - LZ0 - 0.06, drop: LY1 - LY0 - 0.04, tilt: 0.55, slatKind: 'slatL', x: X0 - 0.03, y: LY1 - 0.04, z: (LZ0 + LZ1) / 2, ry: Math.PI / 2 });
+}
+buildAC({ x: X0 + 0.12, y: 2.17, z: 1.1, ry: Math.PI / 2 });
+buildACPipe();
+{ const b = new THREE.Group(); b.name = 'Outlet'; root.add(b); B(0.04, 0.12, 0.1, M.white, X0 + 0.02, 2.2, 1.9, b); B(0.2, 0.2, 0.02, M.white, -1.86, 1.86, 0.012, b); b.userData.inv = { cls: 'WallBox', row: null, real: null }; }
+// poster (B2) + notes on the left wall
+buildPoster({ name: 'Poster_StaticLine', a2: true, mat: M.static, x: X0 + 0.003, y: 1.58, z: 1.98, ry: Math.PI / 2 });
+for (const [z, y] of [[3.55, 1.5], [3.85, 1.42]]) { const g = obj('Note', 13, { real: [0.21, 0.297, 0], x: X0 + 0.003, y, z, ry: Math.PI / 2 }); mesh(new THREE.PlaneGeometry(0.21, 0.297), M.paper, 0, 0, 0, g); }
+buildPictureFrame({ x: -0.75, y: 1.53, z: Z1 - 0.016, ry: Math.PI });
+buildSwitchPlate({ x: -0.15, y: 1.21, z: Z1 - 0.006, ry: Math.PI });
+buildSwitchPlate({ x: X1 - 0.006, y: 0.36, z: 3.0, ry: -Math.PI / 2 });
+{ const d = buildDoor({ x: 0.55, z: Z1 - 0.045, ry: Math.PI }); buildPoster({ name: 'Poster_NightMargin', mat: M.night, p: d, x: 0.05, y: 1.45, z: 0.02, s: 0.6 }); }
+buildCeilingLamp({ x: -0.3, y: H, z: 2.2 });
+buildStripeDecal({ x: X0 + 0.01, y: 0.95, z: 2.9, ry: Math.PI / 2 });
+
+// --- black computer desk: two Okamura units pushed together (window unit + front unit)
+{
+  buildDeskOkamura({ name: 'Desk_Window', w: 1.8, d: 0.52, x: -1.1, z: 0.26, tray: false, modesty: false, legs: [[-1, -1], [1, -1]] });
+  buildDeskOkamura({ name: 'Desk_Main', w: 1.8, d: 0.7, x: -1.1, z: 0.87, ry: 0 });
+  const top = DESK_H;
+  const rack = buildRackWire({ x: X0 + 0.2, y: top, z: 0.3 });
+  buildStorageBox({ p: rack, y: 0.94, h: 0.2 }); buildStorageBox({ p: rack, y: 1.165, h: 0.18 });       // two bins stacked on the top tier
+  buildCardboardBox({ name: 'Box_BlueSmall', p: rack, x: -0.06, y: 0.7, z: 0.02, w: 0.16, h: 0.12, d: 0.22, mat: M.blue, tape: false });
+  buildExtDrive({ p: rack, x: 0.08, y: 0.7, z: 0.05, ry: 0.2 });
+  stackBooks(rack, 0, 0.36, 0.0, 4, 'a4', 0.1);
+  buildCardboardBox({ x: X0 + 0.2, y: top, z: 0.3, size: 80, ry: Math.PI / 2 + 0.1, tape: false });
+  buildMonitor({ name: 'Monitor_Left', screen: M.screenUI2, x: -0.98, y: top, z: 0.6, ry: 0.45 });
+  buildMonitor({ name: 'Monitor_Right', screen: M.screenUI, x: -0.43, y: top, z: 0.72, ry: 0.28 });
+  buildWebcam({ x: -0.44, y: top + 0.465, z: 0.69, ry: 0.28 });
+  buildDeskLamp({ name: 'DeskLamp_Black', x: -1.18, y: top, z: 0.32, ry: 0.55, s: 1.2 });
+  buildCorkBoard({ x: -0.42, y: top, z: 0.36, ry: 0.35 });
+  buildDeskMat({ x: -0.5, y: top, z: 1.0, ry: 0.3 });
+  buildKeyboard({ x: -0.62, y: top + 0.003, z: 1.02, ry: 0.35 });
+  buildMouse({ x: -0.3, y: top + 0.003, z: 1.0, ry: 0.25 });
+  buildCable({ name: 'Cable_Mouse', r: 0.002, pts: [[-0.315, top + 0.012, 0.94], [-0.33, top + 0.005, 0.86], [-0.37, top + 0.005, 0.72], [-0.41, top + 0.004, 0.58], [-0.44, top - 0.015, 0.52], [-0.47, top - 0.1, 0.6]] });
+  buildMug({ mat: M.steel, x: -0.5, y: top, z: 1.13, ry: 0.9 }); buildMug({ x: -0.33, y: top, z: 1.17, ry: 2.6 });
+  buildThermos({ x: -0.34, y: top, z: 0.9 });
+  buildStickyNote({ x: -0.86, y: top, z: 1.12, ry: 0.4, pad: true });
+  buildStickyNote({ x: -0.2, y: top + 0.003, z: 1.13, ry: -0.3, col: 0xe8a0a8 });
+  buildPen({ x: -0.73, y: top + 0.003, z: 1.16, ry: 1.2 }); buildPen({ x: -0.44, y: top, z: 0.86, ry: 0.4, col: 0xc9a060, l: 0.175 });
+  buildPaperStack({ name: 'PaperStack_Loose', sheets: 3, messy: 0.6, x: -0.98, y: top, z: 1.08, ry: 0.55 });
+  buildPaperStack({ name: 'Receipt', sheets: 1, messy: 0, w: 0.058, d: 0.16, x: -0.15, y: top, z: 0.98, ry: 0.9 });
+  buildBottle({ mat: M.ceramicW, h: 0.22, r: 0.04, x: -1.38, y: top, z: 0.95 }); buildBottle({ mat: M.white, h: 0.15, r: 0.025, cap: M.plasticGrey, x: -1.22, y: top, z: 1.06 });
+  buildSnackBox({ x: -0.82, y: top, z: 0.95, ry: 0.3 });
+  buildPhone({ x: -0.27, y: top, z: 0.78, ry: 0.2 });
+  buildTissueBox({ x: -0.78, y: top, z: 0.55, ry: 0.4 });
+  buildPaperStack({ sheets: 120, x: -1.55, y: top, z: 1.05, ry: 0.3 }); buildPaperStack({ sheets: 40, x: -1.0, y: top, z: 1.05, ry: -0.2 });
+  stackBooks(root, -1.7, top, 0.65, 5, 'a4', 0.3);
+  buildExtDrive({ x: -0.9, y: top, z: 0.88, ry: 0.5 });
+  buildKaiju({ name: 'Figure_KaijuSmall', real: [null, 0.1, null], x: -0.98, y: top, z: 0.98, ry: 0.3, s: 0.6 });
+  // cables: monitor backs -> rear edge -> tray -> down the back leg to the power strip
+  buildPowerStrip({ x: -0.75, y: 0, z: 0.35, ry: 0.0 });
+  buildCable({ r: 0.0035, pts: [[-0.48, top + 0.12, 0.62], [-0.52, top + 0.01, 0.56], [-0.6, top - 0.03, 0.52], [-0.62, top - 0.1, 0.62], [-0.66, top - 0.12, 0.66], [-0.7, 0.3, 0.6], [-0.74, 0.03, 0.4], [-0.75, 0.02, 0.36]] });
+  buildCable({ r: 0.0035, pts: [[-1.04, top + 0.12, 0.52], [-1.0, top + 0.01, 0.47], [-0.95, top - 0.03, 0.52], [-0.85, top - 0.1, 0.63], [-0.8, top - 0.12, 0.66], [-0.78, 0.3, 0.55], [-0.76, 0.03, 0.4], [-0.75, 0.02, 0.36]] });
+  buildCable({ r: 0.002, pts: [[-0.62, top + 0.012, 0.95], [-0.6, top + 0.004, 0.8], [-0.55, top + 0.003, 0.62], [-0.55, top - 0.02, 0.52], [-0.6, top - 0.1, 0.6]] });
+  // under the desk
+  buildCardboardBox({ x: -1.6, y: 0, z: 0.5, size: 100, ry: 0.2, label: true });
+  buildBin({ x: -1.0, y: 0, z: 0.9 });
+  buildCrumple({ x: -1.0, y: 0.26, z: 0.9, r: 0.05 });
+  buildSubwoofer({ x: -1.8, y: 0, z: 1.0 });
+}
+// PC tower on its stand beside the desk + figures on top
+{
+  const st = buildPCStand({ x: -0.04, y: 0, z: 0.44 });
+  buildPCTower({ x: -0.04, y: 0.4, z: 0.44 });
+  buildKaiju({ name: 'Figure_Kaiju', x: -0.06, y: 0.869, z: 0.56, ry: 0.9 });   // on the PC top as in ref_S4, profile towards the window light
+  buildRobot({ name: 'Figure_Robot', x: 0.0, y: 0.869, z: 0.32, ry: 0.6 });
+}
+// box stack with a tall pile of printouts
+{
+  buildCardboardBox({ x: 0.29, y: 0, z: 0.26, size: 100, ry: Math.PI / 2 + 0.05, label: true });
+  buildCardboardBox({ x: 0.29, y: 0.3, z: 0.24, w: 0.36, h: 0.45, d: 0.44, ry: -0.04, label: true, tape: false });
+  buildPaperStack({ name: 'PaperStack_Tall', sheets: 2000, messy: 1, x: 0.29, y: 0.75, z: 0.24, ry: Math.PI / 2 + 0.05 });
+}
+// utility cart in front of the box stack, open laptop facing the S3 camera (left edge of ref_S3)
+{
+  const cart = buildCart({ x: 0.29, y: 0, z: 0.7 });
+  buildLaptop({ name: 'Laptop_Cart', x: 0.29, y: cart.userData.top, z: 0.64, ry: 0.55, lid: 0.85 });
+}
+// white drawer desk with laptop
+{
+  const top = 0.7;
+  buildDeskDrawer({ x: 0.23, z: 1.24 });
+  buildLaptop({ x: 0.3, y: top, z: 1.2, ry: -0.06 });
+  buildPaperStack({ sheets: 60, x: 0.46, y: top, z: 1.05, ry: 0.2 });
+  buildCan({ mat: std(0xd0d0c8, 0.35, 0.6), x: 0.5, y: top, z: 1.38 });
+  buildTissueBox({ x: -0.04, y: top, z: 1.36, ry: 1.7 });
+  buildPlant({ x: -0.05, y: top, z: 1.1 });
+}
+// light-wood bench under the right pane
+{
+  const x0 = 0.46, top = DESK_H;
+  const bench = buildDeskBench({ x: x0, z: 0, w: X1 - x0, d: 0.62 });
+  // files and binders standing under the bench (upper bay 340 high fits A4 lever-arch binders)
+  for (const bx of [0.03, 0.49]) {
+    shelve(bench, { x0: bx, x1: bx + 0.42, y: 0.08, h: 0.25, dep: 0.55 }, { fmts: ['mag', 'shiroku', 'a4'], fill: R(0.85, 0.97), flatChance: 0.25 });
+    shelve(bench, { x0: bx, x1: bx + 0.42, y: 0.35, h: 0.34, dep: 0.55 }, { fmts: ['binder', 'binder', 'a4'], fill: R(0.88, 0.98) });
+  }
+  // window-sill row: 2 mugs (steel, copper-red), 350 ml can, tool tray, small jar, tall PET bottle
+  const sy = WY0;
+  buildMug({ x: 0.55, y: sy, z: 0.0, ry: 0.4 });
+  buildMug({ mat: M.copper, x: 0.72, y: sy, z: 0.01, ry: 2.2 });
+  buildCan({ mat: std(0xe8e2d0, 0.35, 0.3), x: 0.88, y: sy, z: 0.0 });
+  buildToolTray({ x: 1.05, y: sy, z: 0.0, ry: 0.05 });
+  buildJar({ x: 1.2, y: sy, z: 0.0 });
+  buildBottle({ mat: std(0xb8c8b0, 0.15, 0, { transparent: true, opacity: 0.75 }), cap: std(0x5a8a5a, 0.5), h: 0.205, x: 1.29, y: sy, z: 0.0 });
+  // bench top: controller lying on a smaller loose stack, cone lamp, bust + robot at the right corner, pen pot, laptop front-left
+  const ps = buildPaperStack({ sheets: 260, messy: 0.8, x: 0.68, y: top, z: 0.3, ry: 0.08 });
+  buildController({ x: 0.67, y: top + ps.userData.top, z: 0.3, ry: 0.2 });
+  buildCreamLamp({ name: 'DeskLamp_Cream', x: 0.98, y: top, z: 0.36, ry: 0.75, s: 0.72 });
+  buildBust({ x: 1.2, y: top, z: 0.36, ry: -0.7 });
+  buildPenPot({ x: 1.06, y: top, z: 0.53 });
+  buildRobot({ name: 'Figure_RobotWhite', x: 1.31, y: top, z: 0.47, ry: -1.0, s: 1.1 });
+  buildPaperStack({ name: 'PaperStack_Bench2', sheets: 140, messy: 0.5, x: 1.22, y: top, z: 0.13, ry: -0.06 });
+  buildNotebook({ x: 0.94, y: top, z: 0.12, ry: 0.12 });
+  buildStapler({ x: 0.86, y: top, z: 0.55, ry: 0.5 });
+  buildTapeDispenser({ x: 0.56, y: top, z: 0.52, ry: -0.3 });
+  buildPhone({ name: 'Phone_Bench', x: 0.74, y: top, z: 0.5, ry: 0.3 });
+  buildPen({ x: 0.84, y: top, z: 0.3, ry: 0.3 }); buildPen({ x: 1.06, y: top + 0.008, z: 0.16, ry: 1.4, col: 0x2a2a2a }); buildPen({ x: 0.64, y: top, z: 0.58, ry: 1.0, col: 0xb03030 });
+  buildCable({ name: 'Cable_PhoneCharger', r: 0.002, mat: std(0xe8e6e0, 0.6), pts: [[0.74, top + 0.004, 0.43], [0.71, top + 0.003, 0.5], [0.66, top + 0.003, 0.57], [0.62, top - 0.01, 0.625], [0.6, 0.4, 0.64], [0.55, 0.02, 0.7]] });
+  buildCable({ r: 0.0025, mat: std(0x777777, 0.5), pts: [[0.98, top + 0.01, 0.5], [0.9, top + 0.003, 0.6], [0.85, top - 0.1, 0.63], [0.8, 0.02, 0.7]] });
+}
+// low light-wood KALLAX-style shelf along the right wall (2 rows x 5 compartments)
+{
+  const z0 = 0.64;
+  const bc = buildBookcaseLow({ name: 'Bookcase_RightLow', cols: 5, rows: 2, x: X1, z: z0, ry: -Math.PI / 2 });
+  const top = bc.userData.H;
+  for (const c of bc.userData.cells) {
+    const k = c.r * 5 + c.c;
+    if (k === 3) shelve(bc, c, { boxFirst: true });
+    else shelve(bc, c, { mix: 0.45, fill: R(0.93, 1.0), flatChance: k % 3 === 0 ? 0.35 : 0.18, fmts: c.r === 0 ? ['binder', 'a4', 'mag', 'shiroku'] : ['shiroku', 'bunko', 'mag', 'a4'] });
+  }
+  // top clutter: neat piles, boxes, kit box
+  buildPaperBag({ name: 'PaperBag_Small', w: 0.16, h: 0.2, d: 0.1, x: 1.3, y: top, z: 2.3, ry: -1.3 });
+  buildCardboardBox({ name: 'Box_OpenTop', p: bc, x: 0.55, y: top, z: 0.2, size: 100, ry: 0.0, label: true, flaps: true, flapAngle: [2.55, 2.95] }); // S5 top box, flaps open and hanging so they stay low in S1
+  buildStorageBox({ name: 'Box_Grey', x: 1.17, y: top, z: 1.1, h: 0.1 });
+  buildCardboardBox({ x: 1.18, y: top, z: 1.64, w: 0.4, h: 0.28, d: 0.42, ry: Math.PI / 2, label: true });
+  buildKitBox({ x: 1.18, y: top + 0.28, z: 1.65, ry: 0.04 });
+  buildCardboardBox({ name: 'Box_Black', x: 1.2, y: top, z: 2.05, w: 0.3, h: 0.16, d: 0.28, ry: 0.05, mat: std(0x2a2b2d, 0.5), tape: false });
+  buildCardboardBox({ x: 1.2, y: top, z: 2.33, size: 80, ry: Math.PI / 2 + 0.1, mat: M.cardDark, tape: false });
+  buildMug({ mat: M.steel, x: 1.05, y: top + 0.16, z: 2.05, ry: 1.0 });
+  stackBooks(root, 1.18, top + 0.25, 2.33, 3, 'shiroku', 0.2);
+}
+// tall dark bookcase along the right wall (back part)
+{
+  const bc = buildBookcaseTall({ name: 'Bookcase_RightTall', L: 1.76, bays: 2, x: X1, z: 2.6, ry: -Math.PI / 2 });
+  for (const c of bc.userData.cells) shelve(bc, c, { mix: 0.35, fill: R(0.9, 1.0), flatChance: 0.12, fmts: c.r === 0 ? ['binder', 'a4'] : c.r >= 4 ? ['bunko', 'shiroku'] : ['shiroku', 'a4', 'mag', 'bunko'] });
+  stackBooks(bc, 0.4, 2.0, 0.18, 4, 'a4', 0);
+  buildCardboardBox({ p: bc, x: 1.2, y: 2.0, z: 0.16, size: 100, ry: 0, tape: true });
+}
+// tall dark bookcase on the back wall, left of the door
+{
+  const bc = buildBookcaseTall({ name: 'Bookcase_Back', L: 0.63, bays: 1, x: 0.08, z: Z1, ry: Math.PI });
+  for (const c of bc.userData.cells) shelve(bc, c, { flatChance: 0.15, fmts: c.r === 0 ? ['binder', 'a4'] : ['shiroku', 'bunko', 'a4'] });
+}
+// low dark shelf on the left wall + towel, sofa
+{
+  const bc = buildBookcaseLowLeft({ name: 'Bookcase_LeftLow', x: X0, z: 2.5, ry: Math.PI / 2 });
+  for (const c of bc.userData.cells) shelve(bc, c, { fmts: ['shiroku', 'bunko', 'a4'], flatChance: 0.1 });
+  stackBooks(bc, 0.2, 0.82, 0.16, 6, 'shiroku', 0);
+  buildTissueBox({ p: bc, x: 0.2, y: 0.82 + 0.13, z: 0.16 });
+  buildCloth({ name: 'Towel_Shelf', x: X0 + 0.18, y: 0.92, z: 2.35, sx: 0.1, sy: 0.12, sz: 0.08, mat: M.towel });
+}
+buildSofa({ x: X0 + 0.42, z: 3.6 });
+buildOttoman({ x: X0 + 1.17, z: 3.1 });
+buildChairOffice({ x: -1.18, z: 1.62, ry: -2.5 }); // faces the corner desk, back towards the room (as in ref S2 / S4)
+// floor clutter, kept to the walls and corners like a lived-in room
+{
+  buildBin({ x: 0.42, y: 0, z: 2.05 });
+  buildCrumple({ x: 0.42, y: 0.28, z: 2.05, r: 0.06 }); buildCrumple({ x: 0.46, y: 0.3, z: 2.0, r: 0.05 });
+  buildPaperBag({ w: 0.28, h: 0.32, d: 0.16, x: 0.85, y: 0, z: 1.35, ry: 1.2 });
+  buildPaperStack({ name: 'PaperStack_Floor1', sheets: 6, messy: 0.8, x: 0.72, y: 0, z: 1.62, ry: 0.7 });
+  buildPaperStack({ name: 'PaperStack_Floor2', sheets: 2, messy: 0.8, x: 0.93, y: 0, z: 1.7, ry: -0.4 });
+  buildToteBag({ x: 0.7, y: 0, z: 2.38, ry: 0.3 });
+  buildPaperStack({ sheets: 4, x: 0.75, y: 0, z: 2.75, ry: 0.5 });
+  buildPaperStack({ sheets: 3, x: 0.2, y: 0, z: 2.5, ry: -0.3 });
+  buildCardboardBox({ x: 0.6, y: 0, z: 3.0, size: 100, ry: 0.2, label: true });
+  stackBooks(root, 0.82, 0, 2.95, 6, 'a4', 0.3);
+  buildCable({ r: 0.0035, pts: [[0.2, 0.01, 1.7], [0.35, 0.01, 1.95], [0.25, 0.01, 2.3], [0.55, 0.01, 2.55], [0.9, 0.01, 2.6]] });
+  buildCable({ r: 0.0035, pts: [[-0.5, 0.01, 1.2], [-0.3, 0.01, 1.4], [0.0, 0.01, 1.3], [0.1, 0.01, 1.0]] });
+  buildCardboardBox({ x: -1.45, y: 0, z: 2.7, w: 0.45, h: 0.35, d: 0.4, ry: 0.15, flaps: true });
+  buildCloth({ name: 'Cloth_Floor', x: -1.3, y: 0.12, z: 2.25, sx: 0.22, sy: 0.1, sz: 0.18, mat: M.fabric2 });
+  buildToteBag({ x: -1.62, y: 0, z: 2.95, ry: 0 });
+  buildCardboardBox({ x: -0.25, y: 0, z: 4.1, size: 100, ry: 0.1, label: true });
+  stackBooks(root, 0.95, 0, 4.0, 7, 'a4', 0.2);
+}
+// neat flat pile of n books of one format (each book its own group)
+function stackBooks(p, x, y, z, n, fmt, ry) {
+  const f = FMT[fmt], ser = pick(SERIES); let yy = y;
+  for (let i = 0; i < n; i++) { const t = R(f.t[0], f.t[1]); buildBook({ p, fmt, t, flat: true, x: x + R(-0.006, 0.006), y: yy, z: z + R(-0.006, 0.006), ry: ry + R(-0.05, 0.05), color: pick(ser), design: Math.floor(rnd() * 4) }); yy += t; }
+  return yy;
+}
+
+// ------------------------------------------------------------------ inventory (measured from the built groups, before merging)
+root.updateMatrixWorld(true);
+const INVENTORY = [];
+{
+  const inv = new THREE.Matrix4(), mm = new THREE.Matrix4(), bb = new THREE.Box3();
+  const localBox = g => {
+    const box = new THREE.Box3(); inv.copy(g.matrixWorld).invert();
+    const walk = o => { for (const c of o.children) { if (c.userData.inv || c.userData.noInv) continue; if (c.isMesh) { if (!c.geometry.boundingBox) c.geometry.computeBoundingBox(); mm.multiplyMatrices(inv, c.matrixWorld); bb.copy(c.geometry.boundingBox).applyMatrix4(mm); box.union(bb); } walk(c); } };
+    walk(g); return box;
+  };
+  root.traverse(o => {
+    const d = o.userData.inv; if (!d) return;
+    const b = localBox(o), s = b.isEmpty() ? new V3() : b.getSize(new V3()), sc = o.getWorldScale(new V3());
+    const r3 = v => Math.round(v * 1000) / 1000;
+    const p = o.getWorldPosition(new V3());
+    INVENTORY.push({ name: o.name, cls: d.cls, dims_m: [r3(s.x * sc.x), r3(s.y * sc.y), r3(s.z * sc.z)], scaleRow: d.row, real_m: d.real, fmt: d.fmt, pos_m: [r3(p.x), r3(p.y), r3(p.z)] });
+  });
+}
+window.__inventory = INVENTORY; window.__scene = scene; // debug: scene.getObjectByName('Chair_Office')
+
+// ------------------------------------------------------------------ finalize: instancing + static merge (groups stay in the scene, emptied)
+function worldUV(g, s) {
+  const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    let u, v; if (ax >= ay && ax >= az) { u = p.getZ(i); v = p.getY(i); } else if (ay >= az) { u = p.getX(i); v = p.getZ(i); } else { u = p.getX(i); v = p.getY(i); }
+    uv.setXY(i, u * s, v * s);
+  }
+}
+{
+  const buckets = new Map(), keep = [], drop = [];
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (o.userData.inst) { INST[o.userData.inst].list.push({ m: o.matrixWorld.clone(), c: o.userData.col }); drop.push(o); return; }
+    if (Array.isArray(o.material) || o.userData.noMerge) { keep.push(o); return; }
+    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    g.morphAttributes = {}; g.clearGroups();
+    g.applyMatrix4(o.matrixWorld);
+    if (o.material.userData.wuv) worldUV(g, o.material.userData.wuv);
+    const key = o.material.uuid;
+    if (!buckets.has(key)) buckets.set(key, { mat: o.material, geos: [] });
+    buckets.get(key).geos.push(g); drop.push(o);
+  });
+  for (const o of drop) o.parent.remove(o);
+  const statics = new THREE.Group(); statics.name = '__merged'; scene.add(statics);
+  for (const k in INST) {
+    const I = INST[k]; if (!I.list.length) continue;
+    const im = new THREE.InstancedMesh(I.geo || UNIT, I.mat, I.list.length); im.name = '__inst_' + k;
+    I.list.forEach((e, i) => { im.setMatrixAt(i, e.m); im.setColorAt(i, e.c); });
+    im.castShadow = !I.noCast; im.receiveShadow = true; statics.add(im);
+  }
+  for (const o of keep) { const ns = !Array.isArray(o.material) && (o.material.userData?.noShadow || o.material.colorWrite === false); if (!ns) { o.castShadow = true; o.receiveShadow = true; } }
+  for (const { mat, geos } of buckets.values()) {
+    const m = new THREE.Mesh(mergeGeometries(geos, false), mat); m.name = '__merged_' + (mat.name || mat.type);
+    const ns = mat.userData.noShadow; m.castShadow = !ns; m.receiveShadow = !ns;
+    statics.add(m);
+  }
+}
+
+// ------------------------------------------------------------------ lights
+const SUN_DIR = new V3(0.55, -0.5, 0.64).normalize();
+const sun = new THREE.DirectionalLight(0xfff2de, 19); // brighter than the fill so stripes keep their punch after -0.5 EV
+{
+  const tgt = new V3(-0.2, 0.9, 1.7);
+  sun.position.copy(tgt).addScaledVector(SUN_DIR, -8);
+  sun.target.position.copy(tgt);
+  sun.castShadow = true;
+  const sz = Q.has('sm') ? +Q.get('sm') : (LOWQ ? 2048 : 4096); sun.shadow.mapSize.set(sz, sz);
+  const sc = sun.shadow.camera; sc.left = -3.6; sc.right = 3.6; sc.top = 3.4; sc.bottom = -3.4; sc.near = 2; sc.far = 14;
+  sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.01;
+  scene.add(sun, sun.target);
+}
+if (!DBG) scene.add(new THREE.HemisphereLight(0xdfe3e6, 0x5e554b, 0.16));
+if (!DBG && Q.get('rect') !== '0') {
+  const ra = new THREE.RectAreaLight(0xfff3e4, 1.1, WX1 - WX0, WY1 - WY0); ra.position.set((WX0 + WX1) / 2, (WY0 + WY1) / 2, 0.03); ra.lookAt((WX0 + WX1) / 2, (WY0 + WY1) / 2, 5); scene.add(ra);
+  const rb = new THREE.RectAreaLight(0xeef2f4, 1.0, LZ1 - LZ0, LY1 - LY0); rb.position.set(X0 + 0.02, (LY0 + LY1) / 2, (LZ0 + LZ1) / 2); rb.lookAt(5, (LY0 + LY1) / 2, (LZ0 + LZ1) / 2); scene.add(rb);
+}
+if (!DBG) {
+  const p1 = new THREE.PointLight(0xffd8ae, 0.8, 4, 2); p1.position.set(0.9, 0.95, 0.85); scene.add(p1);
+  const p2 = new THREE.PointLight(0xffe0bc, 0.5, 4, 2); p2.position.set(0.3, 0.3, 1.6); scene.add(p2);
+  // round C: bounce from the sunlit right wall reaching the dark left side (~+0.5 EV there)
+  if (Q.get('fill') !== '0') {
+    const p3 = new THREE.PointLight(0xe6e4dc, 0.95, 3.6, 1.6); p3.position.set(-1.25, 1.55, 2.3); scene.add(p3);
+    const p4 = new THREE.PointLight(0xe6e4dc, 0.45, 2.6, 1.6); p4.position.set(-1.5, 1.0, 1.4); scene.add(p4);
+  }
+}
+{
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = DBG ? 0 : 0.1;
+}
+
+// clay view (unlit-look white model, like the end of the video)
+const clayMat = std(0xdedbd5, 0.9);
+clayMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); }; // ignore instance tints (books)
+clayMat.customProgramCacheKey = () => 'clay';
+let clay = false;
+function setClay(v) { clay = v; scene.overrideMaterial = v ? clayMat : null; const b = document.getElementById('bClay'); b.classList.toggle('on', v); b.textContent = v ? 'Material view' : 'Clay view'; }
+if (Q.get('clay') === '1') setClay(true);
+
+// ------------------------------------------------------------------ post
+const W0 = () => Math.floor(innerWidth * DPR), H0 = () => Math.floor(innerHeight * DPR);
+const rt = new THREE.WebGLRenderTarget(W0(), H0(), { type: THREE.HalfFloatType, samples: MSAA });
+const composer = new EffectComposer(renderer, rt);
+composer.setPixelRatio(DPR);
+composer.addPass(new RenderPass(scene, camera));
+let gtao = null;
+if (USE_AO) {
+  gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+  gtao.output = GTAOPass.OUTPUT.Default;
+  gtao.blendIntensity = 0.85;
+  gtao.updateGtaoMaterial({ radius: 0.3, distanceExponent: 1.5, thickness: 1.2, scale: 1.3, samples: 10, distanceFallOff: 1.0 });
+  gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 6 });
+  // AO is soft anyway: compute it (and its normal pre-pass) at half resolution
+  const AO_RES = Q.has('aores') ? +Q.get('aores') : 0.5, gtaoSetSize = gtao.setSize.bind(gtao);
+  gtao.setSize = (w, h) => gtaoSetSize(Math.max(1, Math.round(w * AO_RES)), Math.max(1, Math.round(h * AO_RES)));
+  composer.addPass(gtao);
+}
+const bloom = new UnrealBloomPass(new V2(innerWidth / 2, innerHeight / 2), 0.22, 0.5, 1.02);
+if (!DBG) composer.addPass(bloom);
+const LensShader = {
+  uniforms: { tDiffuse: { value: null }, uBlur: { value: new V2() }, uK: { value: 0.11 }, uAspect: { value: 16 / 9 }, uCA: { value: 0.0007 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uBlur; uniform float uK, uAspect, uCA; varying vec2 vUv;
+  vec2 barrel(vec2 uv, float k){ vec2 c=uv-0.5; vec2 a=c*vec2(uAspect,1.0); float r2=dot(a,a); float rc=0.25*(uAspect*uAspect+1.0); return 0.5 + c*(1.0+k*r2)/(1.0+k*rc); }
+  vec3 tap(vec2 uv){ vec3 col; col.r=texture2D(tDiffuse, barrel(uv,uK+uCA*8.0)).r; col.g=texture2D(tDiffuse, barrel(uv,uK)).g; col.b=texture2D(tDiffuse, barrel(uv,uK-uCA*8.0)).b; return col; }
+  void main(){
+    vec3 col=vec3(0.0);
+    float bl=length(uBlur);
+    if(bl>0.0005){ for(int i=0;i<8;i++){ float t=float(i)/7.0-0.5; col+=tap(vUv+uBlur*t); } col/=8.0; }
+    else col=tap(vUv);
+    vec2 c=(vUv-0.5)*vec2(uAspect,1.0); float v=smoothstep(1.25,0.35,length(c)); col*=mix(0.45,1.0,v);
+    gl_FragColor=vec4(col,1.0);
+  }`
+};
+const lens = new ShaderPass(LensShader); composer.addPass(lens);
+composer.addPass(new OutputPass());
+const fxaa = new ShaderPass(FXAAShader); if (Q.get('fxaa') !== '0') composer.addPass(fxaa);
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: 0.035 } },
+  vertexShader: LensShader.vertexShader,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uGrain; varying vec2 vUv;
+  float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+  void main(){
+    vec3 c=texture2D(tDiffuse,vUv).rgb;
+    float l=dot(c,vec3(0.299,0.587,0.114));
+    c=mix(vec3(l),c,0.62);
+    c*=vec3(0.965,1.0,0.955);
+    c=mix(c, c*c*(3.0-2.0*c), 0.32);
+    c=c*0.965+vec3(0.022,0.024,0.022);
+    c+= (h(vUv*1000.0+uTime)-0.5)*uGrain;
+    gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);
+  }`
+};
+const grade = new ShaderPass(GradeShader); composer.addPass(grade);
+
+// ------------------------------------------------------------------ camera poses & tour
+// pose: [x, y, z, yaw, pitch]; yaw 0 looks at the window (-z), +yaw turns left
+const SHOTS = {
+  S1: [0.5, 1.22, 1.98, 0.0, 0.07],
+  S2: [-0.5, 1.4, 2.4, 0.35, -0.08],
+  S3: [0.45, 1.3, 0.95, -0.35, -0.52],
+  S4: [0.7, 1.32, 1.3, 1.33, 0.02],
+  S5: [0.3, 1.55, 2.0, -1.3, -0.9],
+};
+if (Q.has('cam')) SHOTS.CAM = Q.get('cam').split(',').map(Number); // debug: ?cam=x,y,z,yaw,pitch
+// Codex tour: keyframe times follow the 46.9 s video, smoothstep ease between keys (poses mapped into this room)
+const tourKeys = [
+  { t: 0, p: SHOTS.S1 }, { t: 1.5, p: SHOTS.S1 }, { t: 4, p: SHOTS.S2 },
+  { t: 7, p: [0.0, 1.38, 2.0, 0.2, -0.6] },          // down at the black desk
+  { t: 9, p: [0.2, 1.42, 2.5, 2.84, -0.12] },        // whip round to the door / back bookcase
+  { t: 12, p: [0.15, 1.38, 2.7, 3.79, -0.14] },      // tall bookcase, back-right
+  { t: 15, p: [0.25, 1.35, 3.1, 6.33, -0.06] },      // back to the window from the rear
+  { t: 18, p: SHOTS.S1 }, { t: 20.5, p: SHOTS.S5 }, { t: 23, p: SHOTS.S3 },
+  { t: 24, p: [0.48, 1.32, 0.98, -0.2, -0.48] }, { t: 26, p: SHOTS.S4 },
+  { t: 29, p: [0.2, 1.32, 2.6, 0.26, -0.1] },
+  { t: 33, p: [0.65, 1.4, 2.4, -0.9, -0.55] },       // down at the right bookcase
+  { t: 36, p: [0.1, 1.4, 3.3, -6.13, -0.05] },       // wide window view from the back (video t=37)
+  { t: 39, p: [0.15, 1.42, 2.9, -6.23, -0.08] },
+  { t: 44, p: [0.2, 1.36, 2.0, -6.32, -0.08] },
+  { t: 46.9, p: [0.5, 1.22, 1.98, -6.283, 0.07] },
+];
+const LOOP = 46.9;
+function tourPose(t) {
+  t = ((t % LOOP) + LOOP) % LOOP;
+  let i = 0; while (i < tourKeys.length - 2 && tourKeys[i + 1].t <= t) i++;
+  const a = tourKeys[i], b = tourKeys[i + 1];
+  let u = (t - a.t) / (b.t - a.t); u = u * u * (3 - 2 * u);
+  return a.p.map((v, c) => { let d = b.p[c] - v; if (c === 3) d = Math.atan2(Math.sin(d), Math.cos(d)); return v + d * u; });
+}
+// handheld: Codex's slow sway on position / aim, plus a little roll
+function shake(t, amt = 1) {
+  return [
+    amt * 0.008 * Math.sin(t * 2.1),
+    amt * 0.008 * Math.sin(t * 3.1),
+    amt * 0.004 * Math.sin(t * 1.3 + 2.0),
+    amt * (0.005 * Math.sin(t * 2.7) + 0.0015 * Math.sin(t * 7.3)),
+    amt * (0.003 * Math.sin(t * 3.7) + 0.0012 * Math.sin(t * 8.1)),
+    amt * (0.006 * Math.sin(t * 0.9 + 1.2) + 0.002 * Math.sin(t * 2.3)),
+  ];
+}
+
+// ------------------------------------------------------------------ input (Codex controls: pause / resume, Space, 8 s idle resume, drag look, WASD + arrows, touch pad / joystick)
+const user = { pos: new V3(0.4, 1.32, 2.4), yaw: 0, pitch: 0 };
+let mode = 'tour', paused = false, lastInput = -1e9, tourT = 0, blendT = 1, blendFrom = null;
+const keys = new Set();
+const pointers = new Map();
+let joy = null;
+const joyEl = document.getElementById('joy'), joyKnob = joyEl.firstElementChild, bTour = document.getElementById('bTour');
+const FROZEN = !!(SHOTS[SHOT] || TQ !== null);
+const setTourLabel = () => { bTour.textContent = (mode === 'tour' && !paused) ? 'Pause tour' : 'Resume tour'; bTour.classList.toggle('on', mode === 'tour' && !paused); };
+function takeControl() {
+  if (FROZEN) return;
+  if (mode === 'tour') { const p = currentPose; user.pos.set(p[0], p[1], p[2]); user.yaw = p[3]; user.pitch = p[4]; mode = 'user'; setTourLabel(); }
+  lastInput = performance.now() / 1000;
+}
+function resumeTour() { if (mode === 'user') { blendFrom = [user.pos.x, user.pos.y, user.pos.z, user.yaw, user.pitch]; blendT = 0; } mode = 'tour'; paused = false; setTourLabel(); }
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  const isJoy = e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && e.clientY > innerHeight * 0.45;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, joy: isJoy });
+  if (isJoy) { joy = { id: e.pointerId, dx: 0, dy: 0 }; if (!CLEAN) { joyEl.style.display = 'block'; joyEl.style.left = (e.clientX - 55) + 'px'; joyEl.style.top = (e.clientY - 55) + 'px'; joyEl.style.bottom = 'auto'; } }
+  takeControl();
+});
+cv.addEventListener('pointermove', e => {
+  const p = pointers.get(e.pointerId); if (!p) return;
+  if (p.joy) { joy.dx = Math.max(-1, Math.min(1, (e.clientX - p.sx) / 50)); joy.dy = Math.max(-1, Math.min(1, (e.clientY - p.sy) / 50)); joyKnob.style.transform = `translate(${joy.dx * 35}px,${joy.dy * 35}px)`; }
+  else { const s = e.pointerType === 'touch' ? 0.006 : 0.0042; user.yaw += (e.clientX - p.x) * s; user.pitch = Math.max(-1.35, Math.min(1.35, user.pitch + (e.clientY - p.y) * s)); }
+  p.x = e.clientX; p.y = e.clientY; takeControl();
+});
+const endPtr = e => { const p = pointers.get(e.pointerId); if (p && p.joy) { joy = null; joyEl.style.display = 'none'; joyKnob.style.transform = ''; } pointers.delete(e.pointerId); };
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('wheel', e => { takeControl(); const f = new V3(-Math.sin(user.yaw), 0, -Math.cos(user.yaw)); user.pos.addScaledVector(f, -e.deltaY * 0.002); e.preventDefault(); }, { passive: false });
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (e.code === 'Space') { e.preventDefault(); resumeTour(); return; }
+  if (k === 'c') { setClay(!clay); return; }
+  if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'q', 'e'].includes(k)) { keys.add(k); takeControl(); e.preventDefault(); }
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+for (const b of document.querySelectorAll('#pad button')) {
+  b.addEventListener('pointerdown', e => { e.stopPropagation(); takeControl(); keys.add(b.dataset.key); b.setPointerCapture(e.pointerId); });
+  for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => keys.delete(b.dataset.key));
+}
+bTour.onclick = () => { if (mode === 'tour' && !paused) { takeControl(); paused = true; setTourLabel(); } else resumeTour(); };
+document.getElementById('bClay').onclick = () => setClay(!clay);
+if (MOBILE) document.getElementById('hint').textContent = 'Drag to look · lower-left drag or pad to walk';
+
+// ------------------------------------------------------------------ resize
+function resize() {
+  const w = innerWidth, h = innerHeight, a = w / h;
+  renderer.setSize(w, h); composer.setSize(w, h);
+  camera.aspect = a;
+  const hf = 104 * Math.PI / 180; // render a little wider; the barrel lens pass pulls it back to ~96 deg at centre
+  camera.fov = Math.min(92, 2 * Math.atan(Math.tan(hf / 2) / a) * 180 / Math.PI);
+  camera.updateProjectionMatrix();
+  fxaa.material.uniforms.resolution.value.set(1 / (w * DPR), 1 / (h * DPR));
+  lens.uniforms.uAspect.value = a;
+  lens.uniforms.uK.value = a >= 1 ? 0.11 : 0.05;
+}
+addEventListener('resize', resize); resize();
+
+// ------------------------------------------------------------------ loop
+let currentPose = SHOTS.S1.slice();
+let prevYaw = null, prevPitch = null, frames = 0, fpsT = performance.now(), fpsN = 0, lastT = performance.now();
+// room clamps: walls, plus keep out of the desk / bench / bookcase volumes at head height
+const clampPos = v => { v.x = Math.max(X0 + 0.3, Math.min(X1 - 0.45, v.x)); v.z = Math.max(0.7, Math.min(Z1 - 0.35, v.z)); v.y = Math.max(1.0, Math.min(1.7, v.y)); };
+window.__stats = {};
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+  const tsec = now / 1000;
+  let pose, sh = [0, 0, 0, 0, 0, 0];
+  if (SHOTS[SHOT]) pose = SHOTS[SHOT];
+  else if (TQ !== null) { pose = tourPose(TQ); sh = shake(TQ); }
+  else if (mode === 'user') {
+    const f = new V3(-Math.sin(user.yaw), 0, -Math.cos(user.yaw)), r = new V3(Math.cos(user.yaw), 0, -Math.sin(user.yaw));
+    let mv = 0, st = 0;
+    if (keys.has('w') || keys.has('arrowup')) mv += 1; if (keys.has('s') || keys.has('arrowdown')) mv -= 1;
+    if (keys.has('d') || keys.has('arrowright')) st += 1; if (keys.has('a') || keys.has('arrowleft')) st -= 1;
+    if (keys.has('q')) user.yaw += dt * 1.6; if (keys.has('e')) user.yaw -= dt * 1.6;
+    if (joy) { mv -= joy.dy; st += joy.dx; }
+    if (mv || st || keys.size) lastInput = tsec;
+    const sp = 1.1 * dt / Math.max(1, Math.hypot(mv, st));
+    user.pos.addScaledVector(f, mv * sp).addScaledVector(r, st * sp); clampPos(user.pos);
+    pose = [user.pos.x, user.pos.y, user.pos.z, user.yaw, user.pitch];
+    sh = shake(tsec, 0.4);
+    if (!paused && tsec - lastInput > 8 && !pointers.size && !keys.size) resumeTour();
+  } else {
+    tourT += dt;
+    pose = tourPose(tourT);
+    if (blendT < 1 && blendFrom) {
+      blendT = Math.min(1, blendT + dt / 2.2); const s = blendT * blendT * (3 - 2 * blendT);
+      let dy = pose[3] - blendFrom[3]; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      pose = [0, 1, 2].map(i => blendFrom[i] + (pose[i] - blendFrom[i]) * s).concat([blendFrom[3] + dy * s, blendFrom[4] + (pose[4] - blendFrom[4]) * s]);
+    }
+    sh = shake(tourT);
+  }
+  currentPose = pose;
+  camera.position.set(pose[0] + sh[0], pose[1] + sh[1], pose[2] + sh[2]);
+  camera.rotation.set(pose[4] + sh[4], pose[3] + sh[3], sh[5]);
+  // motion blur from angular velocity
+  const yaw = camera.rotation.y, pit = camera.rotation.x;
+  if (!FROZEN && prevYaw !== null && dt > 0) {
+    const vfov = camera.fov * Math.PI / 180, hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+    let dyaw = yaw - prevYaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+    const bx = Math.max(-0.05, Math.min(0.05, dyaw / hfov * 1.6)), by = Math.max(-0.05, Math.min(0.05, -(pit - prevPitch) / vfov * 1.6));
+    lens.uniforms.uBlur.value.lerp(new V2(bx, by), 0.5);
+  } else lens.uniforms.uBlur.value.set(0, 0);
+  prevYaw = yaw; prevPitch = pit;
+  grade.uniforms.uTime.value = FROZEN ? 1.0 : (tsec % 100);
+  scene.overrideMaterial = clay ? clayMat : null; // GTAOPass resets overrideMaterial after its normal pass
+  renderer.info.autoReset = false; renderer.info.reset();
+  composer.render(dt);
+  if (frames % 30 === 0) { window.__stats.calls = renderer.info.render.calls; window.__stats.tris = renderer.info.render.triangles; }
+  frames++; fpsN++;
+  if (now - fpsT >= 1000) { window.__fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; }
+  if (frames === 3) renderer.shadowMap.autoUpdate = false; // room is static: keep the baked sun shadow
+  if (frames === 4) window.__ready = true;
+}
+setTourLabel();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
