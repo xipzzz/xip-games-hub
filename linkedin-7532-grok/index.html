@@ -1082,7 +1082,7 @@ function buildRoadMesh(pts, width=9, y=0.04){
   const mat=new THREE.MeshPhysicalMaterial({
     map:TEX.asphalt, roughnessMap:TEX.asphaltRough, metalnessMap:TEX.asphaltMetal,
     roughness:0.22, metalness:0.16, clearcoat:0.92, clearcoatRoughness:0.16,
-    envMapIntensity:2.15, color:0x6a7078, normalScale:new THREE.Vector2(0.55,0.55)
+    envMapIntensity:1.5, color:0x8a929c, normalScale:new THREE.Vector2(0.55,0.55)
   });
   attachWetShader(mat);
   loadAsphaltMaps(mat);
@@ -1108,6 +1108,35 @@ function loadAsphaltMaps(mat){
     loader.load('tex/asphalt_nor.jpg', t=>{ mat.normalMap=prep(t); mat.normalScale.set(0.6,0.6); mat.needsUpdate=true; }, undefined, ()=>{});
   }catch(e){ console.warn('asphalt maps', e); }
 }
+const LAMP_STREAK_GLSL = [
+  'uniform vec4 uLamps[16];',
+  'vec3 lampStreaks(vec3 wp, vec3 camPos, float puddle, float t){',
+  '  vec3 streak = vec3(0.0);',
+  '  for(int i=0;i<16;i++){',
+  '    vec4 L = uLamps[i];',
+  '    if(L.w < 0.02) continue;',
+  '    vec2 toCam = camPos.xz - L.xz;',
+  '    float cl = max(length(toCam), 0.5);',
+  '    vec2 cd = toCam / cl;',
+  '    vec2 d = wp.xz - L.xz;',
+  '    float along = dot(d, cd);',
+  '    float side0 = d.x * cd.y - d.y * cd.x;',
+  '    float wob = 0.10*sin(along*1.9 + t*1.3) + 0.05*sin(along*5.3 - t*2.1);',
+  '    float side = side0 + wob*(0.4+puddle);',
+  '    float dc = max(cl-along, 0.0);',
+  '    float width = (0.035 + 0.012*dc) * mix(1.0, 1.5, puddle);',
+  '    float body = exp(-(side*side)/(width*width));',
+  '    float core = exp(-(side*side)/(width*width*0.25));',
+  '    float spanIn = smoothstep(0.0, 2.0, along) * smoothstep(0.8, 6.0, dc);',
+  '    float spanOut = 1.0 - smoothstep(cl*0.8, cl*1.02, along);',
+  '    float rip = 0.72 + 0.28*sin(along*8.0 - t*3.0 + side*6.0);',
+  '    float fall = 1.0/(1.0 + along*0.010);',
+  '    float st = (body*0.45 + core*1.25) * spanIn * spanOut * rip * fall * min(L.w,1.0);',
+  '    streak += vec3(1.00, 0.76, 0.46) * st;',
+  '  }',
+  '  return 1.5*(vec3(1.0)-exp(-streak/1.5));',
+  '}'
+].join('\n');
 function attachWetShader(mat){
   mat.onBeforeCompile=(shader)=>{
     shader.uniforms.uLamps={value:wetLamps};
@@ -1122,7 +1151,7 @@ function attachWetShader(mat){
       .replace('#include <common>', [
         '#include <common>',
         'varying vec3 vWorldPos;',
-        'uniform vec4 uLamps[16];',
+        LAMP_STREAK_GLSL,
         'uniform vec2 uRoadDir;',
         'uniform float uTime;',
         'uniform sampler2D uPuddleTex;'
@@ -1135,27 +1164,18 @@ function attachWetShader(mat){
         'roughnessFactor = mix(roughnessFactor, 0.045, puddle * 0.92);',
         'roughnessFactor = clamp(roughnessFactor + ripple*0.15, 0.03, 1.0);',
         'metalnessFactor = mix(metalnessFactor, 0.28, puddle);',
-        'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.55, 0.60, 0.64), puddle*0.85);'
+        'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.77, 0.82), puddle*0.85);'
       ].join('\n'))
       .replace('#include <opaque_fragment>', [
-        'vec3 streak = vec3(0.0);',
-        'vec2 rd = normalize(uRoadDir);',
-        'for(int i=0;i<16;i++){',
-        '  vec4 L = uLamps[i];',
-        '  if(L.w < 0.02) continue;',
-        '  vec2 d = vWorldPos.xz - L.xz;',
-        '  float side = d.x * rd.y - d.y * rd.x;',
-        '  float along = d.x * rd.x + d.y * rd.y;',
-        '  float width = mix(0.18, 0.42, puddle);',
-        '  float st = exp(-(side*side)/(width*width)) * (1.0/(1.0 + along*along*0.010)) * L.w;',
-        '  streak += vec3(1.00, 0.80, 0.52) * st;',
-        '}',
-        'float fres = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.8);',
-        'outgoingLight += streak * (0.55 + 1.6*fres) * (0.85 + 1.8*puddle);',
+        'vec3 streak = lampStreaks(vWorldPos, cameraPosition, puddle, uTime);',
+        'float fres = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.4);',
+        'outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.3,0.59,0.11))), 0.55);',
+        'outgoingLight += vec3(1.15, 1.28, 1.48) * (0.60 + 1.7*fres) * step(0.07, cameraPosition.y);',
+        'outgoingLight += streak * (0.6 + 0.8*fres) * (0.5 + 0.8*puddle);',
         '#include <opaque_fragment>'
       ].join('\n'));
   };
-  mat.customProgramCacheKey=()=>'wet-road-v3';
+  mat.customProgramCacheKey=()=>'wet-road-v4';
 }
 
 function scatterPuddles(pts, width, acc){
@@ -1191,6 +1211,9 @@ function wetReflectorShader(){
       tDiffuse:{value:null},
       textureMatrix:{value:null},
       tMask:{value:TEX.puddleMask},
+      uLamps:{value:wetLamps},
+      uSkyAmt:{value:1.0},
+      uDryA:{value:0.50},
       uTime:wetTime
     },
     vertexShader:[
@@ -1211,6 +1234,9 @@ function wetReflectorShader(){
       'uniform sampler2D tDiffuse;',
       'uniform sampler2D tMask;',
       'uniform float uTime;',
+      'uniform float uSkyAmt;',
+      'uniform float uDryA;',
+      LAMP_STREAK_GLSL,
       'varying vec4 vUv;',
       'varying vec3 vWorldPos;',
       '#include <logdepthbuf_pars_fragment>',
@@ -1223,21 +1249,31 @@ function wetReflectorShader(){
       'void main(){',
       '  #include <logdepthbuf_fragment>',
       '  vec3 acc = vec3(0.0);',
+      '  vec3 hl = vec3(0.0);',
+      '  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;',
       '  float wsum = 0.0;',
-      '  for(int i=-5;i<=5;i++){',
+      '  for(int i=-9;i<=9;i++){',
       '    float k = float(i);',
-      '    float wt = 1.0 - abs(k)/6.0;',
+      '    float wt = 1.0 - abs(k)/10.0;',
       '    vec4 u = vUv;',
-      '    u.y += k * 0.014 * u.w;',
-      '    acc += texture2DProj(tDiffuse, u).rgb * wt;',
+      '    u.y += (k + 0.5*jit) * 0.016 * u.w;',
+      '    vec3 sm = texture2DProj(tDiffuse, u).rgb;',
+      '    acc += sm * wt;',
+      '    hl = max(hl, max(sm - vec3(1.6), vec3(0.0)) * (0.35 + 0.65*wt));',
       '    wsum += wt;',
       '  }',
       '  acc /= max(wsum, 0.001);',
+      '  acc += min(hl, vec3(1.5)) * 0.0;',
       '  float puddle = texture2D(tMask, vWorldPos.xz * 0.075).r;',
       '  puddle = smoothstep(0.15, 0.70, puddle);',
       '  float ripple = 0.85 + 0.15*sin(vWorldPos.x*8.0 + uTime*4.5)*sin(vWorldPos.z*7.0 + uTime*3.2);',
-      '  float alpha = mix(0.22, 0.88, puddle) * ripple;',
-      '  gl_FragColor = vec4(blendOverlay(acc, color) * (0.85 + 0.25*puddle), alpha);',
+      '  float alpha = clamp(mix(uDryA, 0.90, puddle) * ripple + 0.0, 0.0, 1.0);',
+      '  vec3 stk = lampStreaks(vWorldPos, cameraPosition, puddle, uTime) * (0.75 + 0.9*puddle);',
+      '  float stl = clamp(dot(stk, vec3(0.45,0.4,0.15)), 0.0, 1.0);',
+      '  float vf = pow(1.0 - clamp(normalize(cameraPosition - vWorldPos).y, 0.0, 1.0), 2.4);',
+      '  float dfade = 1.0 - smoothstep(12.0, 36.0, length(cameraPosition.xz - vWorldPos.xz));',
+      '  vec3 skyS = vec3(0.30, 0.34, 0.40) * (0.55 + 1.0*vf) * (0.80 + 0.20*puddle) * dfade * uSkyAmt;',
+      '  gl_FragColor = vec4(blendOverlay(acc, color) * (0.85 + 0.25*puddle) + skyS + stk, clamp(max(alpha*dfade, stl), 0.0, 1.0));',
       '  #include <tonemapping_fragment>',
       '  #include <colorspace_fragment>',
       '}'
@@ -1259,6 +1295,8 @@ function addQuayReflector(){
     shader: wetReflectorShader()
   });
   roadReflector.rotation.x=-Math.PI/2;
+  roadReflector.material.uniforms.uSkyAmt.value=0.0;
+  roadReflector.material.uniforms.uDryA.value=0.30;
   roadReflector.position.set(40, 0.062, 0);
   roadReflector.material.transparent=true;
   roadReflector.material.depthWrite=false;
@@ -1269,7 +1307,7 @@ function addDriveReflector(){
   try{
   if(typeof Reflector==='undefined') return;
   const LOW=(isTouch && innerWidth<900);
-  const geo=new THREE.PlaneGeometry(38, 11);
+  const geo=new THREE.PlaneGeometry(22, 90);
   driveReflector=new Reflector(geo,{
     clipBias:0.003,
     textureWidth: LOW?256:768,
@@ -1301,6 +1339,12 @@ function updateWetRoad(){
       driveReflector.rotation.z=0;
     }
   }
+  for(const rf of [driveReflector, roadReflector]){
+    if(rf && rf.material && rf.material.uniforms){
+      if(rf.material.uniforms.uLamps) rf.material.uniforms.uLamps.value = wetLamps;
+      if(rf.material.uniforms.uTime) rf.material.uniforms.uTime.value = wetTime.value;
+    }
+  }
   if(roadReflector) roadReflector.visible = !on;
   if(!playerRoot) return;
   const px=playerRoot.position.x, pz=playerRoot.position.z;
@@ -1311,7 +1355,7 @@ function updateWetRoad(){
     if(i<scored.length){
       const p=scored[i].p;
       wetLamps[i*4]=p.x; wetLamps[i*4+1]=p.y; wetLamps[i*4+2]=p.z;
-      wetLamps[i*4+3]=Math.max(0, 1.35 - Math.sqrt(scored[i].d)/38);
+      wetLamps[i*4+3]=Math.max(0, 1.5 - Math.sqrt(scored[i].d)/62);
     } else wetLamps[i*4+3]=0;
   }
 }
@@ -1512,8 +1556,8 @@ function makeLamp(x,z,rot=0){
   const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rot;
   mesh(cylG(0.08,0.1,6.2,8), std(0x3a3c40,0.5,0.5), g, 0, 3.1, 0,0,0,0,false);
   mesh(boxG(0.15,0.12,1.4), std(0x2a2c30,0.5,0.5), g, 0, 6.25, 0.5,0,0,0,false);
-  const bulb=mesh(boxG(0.25,0.1,0.4), std(0xffe2b0,0.4,0,{emissive:0xffc878,emissiveIntensity:1.6}), g, 0, 6.12, 0.85,0,0,0,false);
-  const light=new THREE.PointLight(0xffc078, 28, 28, 1.4);
+  const bulb=mesh(boxG(0.25,0.1,0.4), std(0xffe2b0,0.4,0,{emissive:0xffc878,emissiveIntensity:4.5}), g, 0, 6.12, 0.85,0,0,0,false);
+  const light=new THREE.PointLight(0xffc078, 42, 40, 1.4);
   light.position.set(0, 5.9, 0.85);
   g.add(light);
   scene.add(g);
