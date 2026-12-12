@@ -146,6 +146,7 @@ body.home .note{color:rgba(255,255,255,.8);margin-top:30px}
 .fr .otter{width:72px}
 .plate{min-height:76px;width:170px;background:var(--card);border-radius:14px;border:3px dashed var(--line);display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:1px;padding:3px}
 .plate .fish{width:58px;height:35px}
+.friends.many{gap:8px}.friends.many .fr{width:118px;gap:4px}.friends.many .fr .otter{width:52px}.friends.many .plate{width:118px;min-height:58px}.friends.many .plate .fish{width:46px;height:28px}.pile.many .fish{width:56px;height:34px}
 .pc{font-size:22px;font-weight:800;color:var(--coral);line-height:1}
 .pile .fish,.plate .fish{touch-action:none;cursor:grab}
 .fish.drag{position:fixed;z-index:50;pointer-events:none;cursor:grabbing;filter:drop-shadow(0 6px 6px rgba(0,0,0,.3));transform:scale(1.15)}
@@ -352,7 +353,7 @@ const ISLES=[
  {op:'add',name:['Add','加法'],sub:['Put candies together','把糖果放在一起'],col:'#0e8c87',lv:[['Up to 10','10 以内'],['Up to 20','20 以内'],['Big numbers','大数字']]},
  {op:'sub',name:['Take away','减法'],sub:['Some candies get eaten','有些糖果被吃掉了'],col:'#ff6a48',lv:[['Up to 10','10 以内'],['Up to 20','20 以内'],['Big numbers','大数字']]},
  {op:'mul',name:['Times','乘法'],sub:['Equal groups of candies','每组糖果一样多'],col:'#7b5cd6',lv:[['Small groups','小组'],['More groups','更多组'],['Up to 40','40 以内']]},
- {op:'div',name:['Share','除法'],sub:['Share candies fairly','公平地分糖果'],col:'#e09a12',lv:[['Share by 2','分给 2 个'],['Up to 15','15 以内'],['Up to 20','20 以内']]}];
+ {op:'div',name:['Share','除法'],sub:['Share candies fairly','公平地分糖果'],col:'#e09a12',lv:[['Share by 2 and 3','分给 2 或 3 个'],['Up to 15','15 以内'],['Up to 20','20 以内']]}];
 const QN=6;
 let store={};
 try{store=JSON.parse(localStorage.getItem('numberIsland.v1')||'{}')||{}}catch(e){store={}}
@@ -489,14 +490,46 @@ function gen(op,l){
   else if(l===1){a=R(2,4);b=R(2,5)}
   else{b=pick([2,3,4,5,10]);a=R(2,Math.min(8,Math.floor(40/b)))}
   return {op,l,a,b,ans:a*b}}
- let n,e;
- if(l===0){n=2;e=R(2,5)}
- else if(l===1){n=R(2,3);e=R(2,Math.floor(15/n))}
- else{n=R(2,5);e=R(2,Math.floor(20/n))}
- return {op,l,a:n*e,b:n,ans:e};
+ const p=pick(divPool(l));return {op,l,a:p[0]*p[1],b:p[0],ans:p[1]};
+}
+/* every fair share for a level: [friends, each]; totals always split evenly */
+const DIVS=[[2,3],[2,3,4],[2,3,4,5]],DMAX=[12,15,20];
+function divPool(l){const r=[];for(const n of DIVS[l])for(let e=2;n*e<=DMAX[l];e++)r.push([n,e]);return r}
+/* a round of share questions: no repeats, the number of friends changes every time,
+   the answer and the total change every time, and every divisor shows up */
+function divRound(l,k){
+ for(let t=0;t<60;t++){
+  const pool=shuf(divPool(l)),out=[],used={};
+  while(out.length<k){
+   const pv=out[out.length-1];
+   const ok=pool.filter(([n,e])=>!out.some(q=>q.b===n&&q.ans===e)&&(!pv||(n!==pv.b&&e!==pv.ans&&n*e!==pv.a)));
+   if(!ok.length)break;
+   const least=Math.min(...ok.map(([n])=>used[n]||0));
+   const [n,e]=pick(ok.filter(([n])=>(used[n]||0)===least));used[n]=(used[n]||0)+1;
+   out.push({op:'div',l,a:n*e,b:n,ans:e});
+  }
+  if(out.length===k&&DIVS[l].every(n=>used[n]))return out;
+ }
+ return null;
 }
 const key=q=>q.op+q.a+'_'+q.b;
+let lastOpts='';
+function divOpts(q){
+ const {a,b,ans}=q,ok=v=>Number.isInteger(v)&&v>0&&v!==ans&&v<=a;
+ /* mistakes a child might make: the number of friends, sharing by a neighbour number,
+    taking away instead of sharing, or counting one too many or too few */
+ const slips=[b,a/(b+1),a/(b-1),a-b,ans*2].filter(ok),near=[ans+1,ans-1,ans+2,ans-2].filter(ok);
+ for(let t=0;t<20;t++){
+  const s=new Set([ans]);
+  const groups=Math.random()<.5?[slips,near]:[near,slips];
+  for(const g of groups){const c=shuf(g.filter(v=>!s.has(v)));if(c.length)s.add(c[0])}
+  for(const v of shuf([...slips,...near]))if(s.size<3)s.add(v);
+  let k=3;while(s.size<3)s.add(ans+k++);
+  const so=[...s].sort((x,y)=>x-y),sig=so.join(),run=so[2]-so[0]===2;if((sig!==lastOpts&&!run)||t===19){lastOpts=sig;return shuf([...s])}
+ }
+}
 function opts(q){
+ if(q.op==='div')return divOpts(q);
  const s=new Set([q.ans]);const big=q.ans>=20;
  const c=shuf([1,-1,2,-2,big?10:3,big?-10:-3,3,-3]);
  for(const d of c){if(s.size>=3)break;const v=q.ans+d;if(v>=0)s.add(v)}
@@ -529,7 +562,7 @@ function picHTML(q){
   return q.l<2?`${frames(q.a,i=>fish('A',i>=q.a-q.b?'away':''))}<div class="lbl">${L(q.b===1?'1 candy gets eaten':`${q.b} candies get eaten`,`吃掉了 ${q.b} 颗糖果`)}</div>`
    :`${blocks(q.a,q.b>=10?q.b/10:0,q.b<10?q.b:0)}<div class="lbl">${L('Take away the dashed ones. Long blocks are tens.','拿走虚线的那些。长条是十。')}</div>`}
  if(q.op==='mul')return rep(q.a,()=>`<div class="bowl">${rep(q.b,()=>fish('B'))}</div>`);
- return `<div class="pile" id="pile">${rep(q.a,()=>fish('A'))}</div><div class="friends">${rep(q.b,i=>`<div class="fr">${ottr()}<div class="plate" data-p="${i}"></div><b class="pc">0</b></div>`)}</div><div class="lbl dh">${L('Drag each candy to a friend','把糖果一颗一颗拖给朋友')}</div>`;
+ const m=q.b>=4?' many':'';return `<div class="pile${m}" id="pile">${rep(q.a,()=>fish('A'))}</div><div class="friends${m}">${rep(q.b,i=>`<div class="fr">${ottr()}<div class="plate" data-p="${i}"></div><b class="pc">0</b></div>`)}</div><div class="lbl dh">${L('Drag each candy to a friend','把糖果一颗一颗拖给朋友')}</div>`;
 }
 const pic=q=>{const st=$('#stage');delete st.dataset.busy;st.innerHTML=picHTML(q);st.onpointerdown=q.op==='div'?e=>dragCandy(st,e):null};
 /* share: drag candies onto the friends' plates and back, with a mouse or a finger */
@@ -725,7 +758,7 @@ const fitStage=st=>{
 /* ---------- game ---------- */
 const S={op:'add',lvl:0,qs:[],i:0,miss:0,tries:0,lock:false,intro:false};
 function start(op,l,skip){
- S.op=op;S.lvl=l;S.i=0;S.miss=0;const seen=new Set();S.qs=[];let g=0;
+ S.op=op;S.lvl=l;S.i=0;S.miss=0;const seen=new Set();S.qs=(op==='div'&&divRound(l,QN))||[];let g=0;lastOpts='';
  while(S.qs.length<QN&&g++<200){const q=gen(op,l);if(!seen.has(key(q))){seen.add(key(q));S.qs.push(q)}}
  while(S.qs.length<QN)S.qs.push(gen(op,l));
  show('play');
