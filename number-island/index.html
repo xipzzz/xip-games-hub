@@ -119,12 +119,15 @@ body.home .note{color:rgba(255,255,255,.8);margin-top:30px}
 .tf .fish{width:58px;height:40px}
 .fish .n.s{color:#16a89b}
 .tf .fish .n{inset:-6px 0 auto;font-size:20px;text-shadow:0 0 3px var(--card),0 0 3px var(--card)}
-/* iPad and other wide screens: the picture on the left, the fingers on the right */
+/* iPad and other wide screens, side by side: the fingers on the left, the picture on the right */
 .split{flex:1 1 100%;align-self:stretch;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;min-height:0;height:100%}
 .pane{position:relative;min-height:0;min-width:0;border-radius:18px;padding:12px;display:flex;flex-wrap:wrap;align-items:safe center;align-content:safe center;justify-content:safe center;gap:12px;overflow:hidden}
 .pane.pl{background:rgba(14,140,135,.10)}
 .stage:has(>.split){padding:10px}
 .split.v{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+/* side by side only: put the fingers pane in the left column and the picture pane in the right */
+.split:not(.v)>.pr{grid-column:1;grid-row:1}
+.split:not(.v)>.pl{grid-column:2;grid-row:1}
 .frames{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;width:100%}
 .bondrow{width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 18px;padding-top:10px;border-top:3px dashed var(--line);animation:in .4s}
 .bond{width:190px;height:124px;color:var(--ink)}
@@ -206,8 +209,8 @@ body.home .note{color:rgba(255,255,255,.8);margin-top:30px}
 /* finger fun */
 .maker{background:var(--card);border-radius:28px;border:3px solid var(--line);padding:16px;display:flex;flex-direction:column;align-items:center;gap:14px}
 .mk{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
-.stp{display:flex;flex-direction:column;align-items:center;gap:6px}
-.stp b{font-size:56px;line-height:1;font-weight:800;min-width:1.5em;text-align:center}
+.stp{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none;width:3.2em}
+.stp b{font-size:56px;line-height:1;font-weight:800;width:100%;min-width:1.5em;text-align:center}
 .stp div{display:flex;gap:6px}
 .stp button,.ops button{width:54px;height:54px;border-radius:16px;background:var(--bg);border:3px solid var(--line);font-size:30px;font-weight:800;line-height:1}
 .ops{display:grid;grid-template-columns:repeat(2,54px);gap:6px}
@@ -318,9 +321,9 @@ body.home #ttl{visibility:hidden}
   <section class="view" id="fun">
     <div class="maker">
       <div class="mk">
-        <div class="stp"><b id="fa">12</b><div><button data-s="a-1" aria-label="Less">−</button><button data-s="a1" aria-label="More">+</button></div></div>
+        <div class="stp"><button data-s="a1" aria-label="More">+</button><b id="fa">12</b><button data-s="a-1" aria-label="Less">−</button></div>
         <div class="ops" id="fops"></div>
-        <div class="stp"><b id="fb">4</b><div><button data-s="b-1" aria-label="Less">−</button><button data-s="b1" aria-label="More">+</button></div></div>
+        <div class="stp"><button data-s="b1" aria-label="More">+</button><b id="fb">4</b><button data-s="b-1" aria-label="Less">−</button></div>
       </div>
       <button class="big" id="fplay"><svg><use href="#ic-play"/></svg><span id="fplayt">Show me with fingers</span></button>
       <div class="warn" id="fwarn"></div>
