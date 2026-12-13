@@ -1081,14 +1081,15 @@ function hintOpen(){
  if(!H.st.length)H.st=steps(q);S.hint=true;hintShow(true);hintSay();
 }
 
-/* Big times hints: a 1 to 10 times chart; the step's "a × b" lights its row and column */
-function ttChart(s){
- const m=(s.e||'').match(/(\d+) × (\d+)/),r=m&&+m[1]>=1&&+m[1]<=10?+m[1]:0,c=m&&+m[2]>=1&&+m[2]<=10?+m[2]:0,on=r&&c;
+/* hint chart, 1 to 10: Big times lights the step's "a × b" (? on its last step);
+   Times tables lights the question itself (o) and shows its product, as Xip asked */
+function ttChart(s,o){
+ const m=(s.e||'').match(/(\d+) × (\d+)/),r=o?o.r:m&&+m[1]>=1&&+m[1]<=10?+m[1]:0,c=o?o.c:m&&+m[2]>=1&&+m[2]<=10?+m[2]:0,on=r&&c,hide=o?!!o.hide:s.last;
  let h=`<div class="tchart${on?' on':''}" role="img" aria-label="${L('Times chart, 1 to 10','乘法表，1 到 10')}"><b class="t0">×</b>`;
  for(let j=1;j<=10;j++)h+=`<b class="th${on&&j===c?' hl':''}" style="--rc:${TTC[j-1]}">${j}</b>`;
  for(let i=1;i<=10;i++){
   h+=`<b class="th${on&&i===r?' hl':''}" style="--rc:${TTC[i-1]}">${i}</b>`;
-  for(let j=1;j<=10;j++){const hit=on&&i===r&&j===c;h+=`<i class="${i===j?'sq':''}${on&&(i===r||j===c)?' ln':''}${hit?' hit':''}" style="--rc:${TTC[i-1]}">${hit&&s.last?'?':i*j}</i>`}
+  for(let j=1;j<=10;j++){const hit=on&&i===r&&j===c;h+=`<i class="${i===j?'sq':''}${on&&(i===r||j===c)?' ln':''}${hit?' hit':''}" style="--rc:${TTC[i-1]}">${hit&&hide?'?':i*j}</i>`}
  }
  return h+'</div>';
 }
@@ -1102,7 +1103,7 @@ function hintDraw(){
  $('#hbar').innerHTML=rep(n,i=>`<i class="${i<H.i?'d':i===H.i?'c':''}"></i>`);
  $('#hstep').textContent=L(`Step ${H.i+1} of ${n}`,`第 ${H.i+1} 步，共 ${n} 步`);
  $('#hdone').innerHTML=H.i?`<div class="hdn"><svg><use href="#ic-check"/></svg>${H.st[H.i-1].t}${H.st[H.i-1].e&&!/\?/.test(H.st[H.i-1].e)&&H.st[H.i-1].e.length<24?': '+H.st[H.i-1].e:''}</div>`:'';
- $('#hcard').innerHTML=`<div class="ht">${s.t}</div>${s.e?`<div class="he">${s.e}</div>`:''}<div class="hx">${s.x||''}</div>${q&&q.col?`<div class="hmini">${colHTML(q,s.v||{})}</div>`:''}${q&&q.isle==='bigx'?ttChart(s):''}`;
+ $('#hcard').innerHTML=`<div class="ht">${s.t}</div>${s.e?`<div class="he">${s.e}</div>`:''}<div class="hx">${s.x||''}</div>${q&&q.col?`<div class="hmini">${colHTML(q,s.v||{})}</div>`:''}${q&&q.isle==='bigx'?ttChart(s):q&&q.isle==='tt'?ttChart(s,{r:q.a,c:q.b}):''}`;
  requestAnimationFrame(fitChart);
  $('#hbk').textContent=L('Back','上一步');$('#hbk').disabled=!H.i;
  $('#hnx').innerHTML=s.last?L('Now you try!','你来试试！'):`${L('Next step','下一步')}<svg><use href="#ic-next"/></svg>`;
