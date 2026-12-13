@@ -36,10 +36,6 @@ svg{display:block}
 .vc.on .nm b::after{content:" ✓";color:var(--coral)}
 .setc .note{margin:0;text-align:left}
 .vc.ld .pl{opacity:.5}
-.volrow{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:18px;padding:12px 16px;border:3px solid var(--line)}
-.volrow svg{width:28px;height:28px;flex:none;color:var(--sea)}
-.volrow input{flex:1;accent-color:var(--coral);height:36px}
-.volrow b{min-width:3.2em;text-align:right;font-size:20px}
 
 .ib.off{opacity:.55}
 main{max-width:1000px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left)) calc(28px + env(safe-area-inset-bottom))}
@@ -262,6 +258,7 @@ body.home #ttl{visibility:hidden}
 .colw .ka>i{font-style:normal;width:1.08em;height:1.12em;border-radius:14px;border:3px dashed #9cc7c1;background:var(--card);display:grid;place-items:center;font-size:.8em;color:var(--coral)}
 .colw .ka>i.kw{border:3px solid var(--coral)}
 .colw .ka>i.kq{color:#9cc7c1}
+.colw .ka>i.kink{color:transparent}
 .colw .kz{color:#9cc7c1}
 .colw .kp{color:var(--coral)}
 .colw .khi{background:rgba(255,211,92,.5)}
@@ -324,7 +321,7 @@ body.home #ttl{visibility:hidden}
 .wc canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 .wc .rd{position:absolute;right:6px;bottom:2px;font-size:16px;color:var(--mut);pointer-events:none}
 .wc .gh{position:absolute;inset:0;display:grid;place-items:center;font-size:84px;font-weight:800;color:rgba(31,174,91,.28);pointer-events:none}
-.wc .wx{position:absolute;right:-10px;top:-10px;width:30px;height:30px;border-radius:50%;background:var(--coral);color:#fff;font-size:20px;line-height:1;display:none;place-items:center;z-index:1}
+.wc .wx{position:absolute;right:5px;top:5px;width:28px;height:28px;border-radius:50%;background:var(--coral);color:#fff;font-size:19px;line-height:1;display:none;place-items:center;z-index:1;pointer-events:none}
 .wc.ink .wx{display:grid}
 .wdot{font-size:70px;font-weight:800;color:var(--coral);line-height:.8;align-self:flex-end}
 .wbtn{display:flex;gap:10px;align-items:center}
@@ -454,8 +451,6 @@ body.home #ttl{visibility:hidden}
       <div class="vgrp"><h3 lang="zh">华语</h3><div class="vlist" data-lg="zh"></div></div>
       <h2 id="so1">Ollie's outfit</h2>
       <div class="olist" id="olist"></div>
-      <h2 id="sv3">Volume</h2>
-      <div class="volrow"><svg><use href="#ic-sound"/></svg><input type="range" id="vol" min="0.5" max="2.5" step="0.1" aria-label="Voice volume"><b id="volv"></b></div>
     </div>
   </section>
 
@@ -549,7 +544,7 @@ const VOICES={en:[['af_bella','Bella','cheerful','活泼'],['af_heart','Heart','
  zh:[['zf_xiaobei','小贝','cheerful','活泼'],['zf_xiaoni','小妮','sweet','甜美'],['zf_xiaoxiao','晓晓','clear','清楚'],['zf_xiaoyi','小艺','gentle','温柔']]};
 const HELLO={en:"Hi! Let's count together.",zh:'你好！我们一起数一数吧。'};
 const VSEL={en:'af_heart',zh:'zf_xiaoxiao'};let VOL=1.4;
-try{['en','zh'].forEach(lg=>{const v=localStorage.getItem('numberIsland.voice.'+lg);if(v&&VOICES[lg].some(x=>x[0]===v))VSEL[lg]=v});const g=parseFloat(localStorage.getItem('numberIsland.vol'));if(g>=.5&&g<=2.5)VOL=g}catch(e){}
+try{['en','zh'].forEach(lg=>{const v=localStorage.getItem('numberIsland.voice.'+lg);if(v&&VOICES[lg].some(x=>x[0]===v))VSEL[lg]=v});localStorage.removeItem('numberIsland.vol')}catch(e){}
 let VG=null;
 /* loud but clean: gain -> strong compressor -> make-up gain -> soft limiter, so turning it up never crackles */
 const vchain=(c,dest)=>{const pre=c.createGain(),k=c.createDynamicsCompressor(),m=c.createGain(),g=c.createGain(),w=c.createWaveShaper();
@@ -582,14 +577,11 @@ const setSnd=()=>{const b=$('#snd');b.classList.toggle('off',!sound);b.querySele
 setSnd();
 function setView(){
  outfitView();
- $('#sv1').textContent=L('Voice','声音');$('#sv2').textContent=L('Tap a voice to hear it. Your pick is saved on this device.','点一个声音试听。选好的声音会保存在这台设备上。');$('#sv3').textContent=L('Volume','音量');
+ $('#sv1').textContent=L('Voice','声音');$('#sv2').textContent=L('Tap a voice to hear it. Your pick is saved on this device.','点一个声音试听。选好的声音会保存在这台设备上。');
  document.querySelectorAll('.vlist').forEach(el=>{const lg=el.dataset.lg;el.innerHTML=VOICES[lg].map(([id,nm,en,zh])=>`<button class="vc${VSEL[lg]===id?' on':''}" data-v="${id}"${lg==='zh'?' lang="zh"':''}><span class="nm"><b>${nm}</b><small>${L(en,zh)}</small></span><span class="pl"><svg><use href="#ic-play"/></svg></span></button>`).join('');
   el.querySelectorAll('.vc').forEach(b=>b.onclick=()=>{const id=b.dataset.v;VSEL[lg]=id;pickVoice();try{localStorage.setItem('numberIsland.voice.'+lg,id)}catch(e){}
    el.querySelectorAll('.vc').forEach(x=>x.classList.toggle('on',x===b));unlock();b.classList.add('ld');
    loadV(id).then(()=>{b.classList.remove('ld');if(!sound)return;stopClips();if(!playClips(HELLO[lg],id))toast(L('This voice did not load. Check the internet and try again.','这个声音没有加载好，请检查网络再试一次。'),1,3000)})})});
- const r=$('#vol');r.value=VOL;$('#volv').textContent=Math.round(VOL*100)+'%';
- r.oninput=()=>{VOL=+r.value;$('#volv').textContent=Math.round(VOL*100)+'%';if(VG)VG.gain.value=VOL/1.4;try{localStorage.setItem('numberIsland.vol',String(VOL))}catch(e){}};
- r.onchange=()=>{unlock();if(sound){stopClips();playClips(HELLO[LANG])}};
 }
 $('#gear').onclick=()=>{show('set');setView()};
 $('#snd').onclick=()=>{sound=!sound;try{localStorage.setItem('numberIsland.snd',sound?'1':'0')}catch(e){}
@@ -1147,7 +1139,7 @@ const DIG=(()=>{
 })();
 function padHTML(q){
  const m=money(q),n=isBig(q)?width(q,q.ans):Math.max(2,ln(q.ans));let h='';
- for(let p=n-1;p>=0;p--){h+=`<div class="wc" data-p="${p}"><canvas aria-label="${L('Write a digit here','在这里写一个数字')}"></canvas><b class="rd"></b><button class="wx" aria-label="${L('Clear this box','擦掉这一格')}">×</button></div>`;if(m&&p===2)h+='<div class="wdot">.</div>'}
+ for(let p=n-1;p>=0;p--){h+=`<div class="wc" data-p="${p}"><canvas aria-label="${L('Write a digit here','在这里写一个数字')}"></canvas><b class="rd"></b><span class="wx" aria-hidden="true">×</span></div>`;if(m&&p===2)h+='<div class="wdot">.</div>'}
  return `<div class="wpad"><div class="cells">${h}</div><div class="wbtn"><button class="sm" id="wclr"><svg><use href="#ic-again"/></svg>${L('Clear','擦掉')}</button><button class="big" id="wchk"><svg><use href="#ic-check"/></svg>${L('Check','检查')}</button></div></div>`;
 }
 const readCell=c=>{c.dirty=false;const r=c.S.length?DIG.read(c.S):null;c.dg=r?r.d:null;c.querySelector('.rd').textContent=r?r.d:''};
@@ -1158,13 +1150,15 @@ function padInit(q){
    ctx.setTransform(k,0,0,k,0,0);ctx.clearRect(0,0,w,h);ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=Math.max(5,w/11);ctx.strokeStyle=getComputedStyle(c).color;
    c.S.forEach(t=>{ctx.beginPath();t.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));if(t.length===1)ctx.lineTo(t[0].x+.1,t[0].y);ctx.stroke()})};
   const at=e=>{const r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
-  cv.onpointerdown=e=>{if(S.lock)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(tm);s=[at(e)];c.S.push(s);c.classList.add('ink');const g=c.querySelector('.gh');if(g)g.remove();c.draw()};
+  cv.onpointerdown=e=>{if(S.lock)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(tm);s=[at(e)];s.x0=c.classList.contains('ink')&&s[0].x>cv.clientWidth-40&&s[0].y<40;c.S.push(s);c.classList.add('ink');const g=c.querySelector('.gh');if(g)g.remove();c.draw()};
   cv.onpointermove=e=>{if(!s)return;(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(v=>s.push(at(v)));c.draw()};
-  cv.onpointerup=cv.onpointercancel=()=>{if(!s)return;s=null;c.dirty=true;tm=setTimeout(()=>readCell(c),350)};
-  c.querySelector('.wx').onclick=()=>{clearTimeout(tm);c.S=[];c.dg=null;c.classList.remove('ink','ok');c.querySelector('.rd').textContent='';c.draw()};
+  cv.onpointerup=cv.onpointercancel=()=>{if(!s)return;const t=s;s=null;
+   if(t.x0&&t.every(p=>Math.hypot(p.x-t[0].x,p.y-t[0].y)<10)){c.clear();return}
+   c.dirty=true;tm=setTimeout(()=>readCell(c),350)};
+  c.clear=()=>{clearTimeout(tm);c.S=[];c.dg=null;c.classList.remove('ink','ok');c.querySelector('.rd').textContent='';c.draw()};
   c.draw();
  });
- $('#wclr').onclick=()=>document.querySelectorAll('.wc').forEach(c=>c.querySelector('.wx').click());
+ $('#wclr').onclick=()=>document.querySelectorAll('.wc').forEach(c=>c.clear());
  $('#wchk').onclick=checkWritten;
 }
 addEventListener('resize',()=>document.querySelectorAll('.wc').forEach(c=>c.draw&&c.draw()));
@@ -1186,22 +1180,28 @@ function sumPlace(){
 function sumDraw(){
  const k=window.devicePixelRatio||1,c=sumCv.getBoundingClientRect(),g=sumGrid();sumCx.setTransform(k,0,0,k,0,0);sumCx.clearRect(0,0,c.width,c.height);if(!g||!SI.on)return;
  const X=p=>g.left-c.left+p.x*g.width,Y=p=>g.top-c.top+p.y*g.height;
- sumCx.lineCap=sumCx.lineJoin='round';sumCx.lineWidth=Math.max(3.5,g.height/75);sumCx.strokeStyle='#1f5fa8';
+ sumBoxes().forEach(b=>{const p=b.dataset.p,ink=SI.pend===p||!!(SI.box[p]&&SI.box[p].S.length);b.classList.toggle('kink',ink&&b.textContent==='?')});
+ sumCx.lineCap=sumCx.lineJoin='round';sumCx.lineWidth=Math.max(3.5,g.height/75);sumCx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()||'#0f2b33';
  [...SI.marks,...Object.values(SI.box).flatMap(b=>b.S)].forEach(t=>{sumCx.beginPath();t.forEach((p,i)=>i?sumCx.lineTo(X(p),Y(p)):sumCx.moveTo(X(p),Y(p)));if(t.length===1)sumCx.lineTo(X(t[0])+.1,Y(t[0]));sumCx.stroke()});
  /* what was read, small at the corner of each box */
+ SI.xz=[];sumBoxes().forEach(b=>{const d=SI.box[b.dataset.p];if(!d||!d.S.length)return;const r=b.getBoundingClientRect(),rr=Math.max(12,r.height*.2),x=r.right-c.left,y=r.top-c.top;SI.xz.push({p:b.dataset.p,x:r.right,y:r.top,r:rr+6});
+  sumCx.fillStyle='#ff6a48';sumCx.beginPath();sumCx.arc(x,y,rr,0,7);sumCx.fill();sumCx.strokeStyle='#fff';sumCx.lineWidth=Math.max(2.5,rr*.22);const a=rr*.4;sumCx.beginPath();sumCx.moveTo(x-a,y-a);sumCx.lineTo(x+a,y+a);sumCx.moveTo(x+a,y-a);sumCx.lineTo(x-a,y+a);sumCx.stroke()});
  sumBoxes().forEach(b=>{const d=SI.box[b.dataset.p];if(!d||d.dg==null)return;const r=b.getBoundingClientRect(),f=Math.max(14,r.height*.3),x=r.right-c.left-f*.35,y=r.bottom-c.top-f*.35;
   sumCx.fillStyle='#0e8c87';sumCx.beginPath();sumCx.arc(x,y,f*.68,0,7);sumCx.fill();sumCx.fillStyle='#fff';sumCx.font=`800 ${f}px "Baloo 2",system-ui,sans-serif`;sumCx.textAlign='center';sumCx.textBaseline='middle';sumCx.fillText(String(d.dg),x,y+f*.06);sumCx.textAlign='start';sumCx.textBaseline='alphabetic'});
 }
 const sumRedraw=()=>requestAnimationFrame(()=>requestAnimationFrame(sumPlace));
-function sumReset(q){SI.on=!!(q&&q.col);SI.marks=[];SI.box={};SI.cur=null;clearTimeout(SI.tm);sumUI();sumRedraw()}
+function sumReset(q){SI.on=!!(q&&q.col);SI.marks=[];SI.box={};SI.cur=null;SI.pend=null;clearTimeout(SI.tm);sumUI();sumRedraw()}
 const sumInk=()=>SI.marks.length||Object.values(SI.box).some(b=>b.S.length);
 function sumUI(){const on=SI.on&&sumInk();$('#sclr').hidden=!on;$('#schk').hidden=!(on&&!wmode(S.qs[S.i]||{}));$('#sclrt').textContent=L('Clear marks','擦掉笔迹');$('#schkt').textContent=L('Check','检查')}
 function sumRead(){const g=sumGrid();if(!g)return;Object.values(SI.box).forEach(b=>{if(!b.dirty)return;b.dirty=false;const r=b.S.length?DIG.read(b.S.map(t=>t.map(p=>({x:p.x*g.width,y:p.y*g.height})))):null;b.dg=r?r.d:null});sumDraw()}
 const sumAt=e=>{const g=sumGrid();return {x:(e.clientX-g.left)/g.width,y:(e.clientY-g.top)/g.height}};
-sumCv.onpointerdown=e=>{if(!SI.on||S.lock||S.intro||!sumGrid())return;e.preventDefault();try{sumCv.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(SI.tm);SI.cur=[sumAt(e)];SI.marks.push(SI.cur);sumDraw()};
+sumCv.onpointerdown=e=>{if(!SI.on||S.lock||S.intro||!sumGrid())return;e.preventDefault();try{sumCv.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(SI.tm);SI.cur=[sumAt(e)];SI.marks.push(SI.cur);
+ const xz=(SI.xz||[]).find(z=>Math.hypot(e.clientX-z.x,e.clientY-z.y)<z.r);SI.cur.x=xz?xz.p:null;SI.cur.cx=e.clientX;SI.cur.cy=e.clientY;
+ const on=sumBoxes().find(b=>{const r=b.getBoundingClientRect(),mx=r.width*.3,my=r.height*.3;return e.clientX>r.left-mx&&e.clientX<r.right+mx&&e.clientY>r.top-my&&e.clientY<r.bottom+my});SI.pend=on?on.dataset.p:null;sumDraw()};
 sumCv.onpointermove=e=>{if(!SI.cur)return;(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(v=>SI.cur.push(sumAt(v)));sumDraw()};
 sumCv.onpointerup=sumCv.onpointercancel=()=>{
- const t=SI.cur;if(!t)return;SI.cur=null;const g=sumGrid();
+ const t=SI.cur;if(!t)return;SI.cur=null;SI.pend=null;const g=sumGrid();
+ if(t.x!=null&&t.every(p=>Math.hypot((p.x-t[0].x)*g.width,(p.y-t[0].y)*g.height)<10)){SI.marks.pop();delete SI.box[t.x];sumUI();sumDraw();return}
  /* a stroke whose middle lands on or near a ? box belongs to that box */
  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;t.forEach(p=>{x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)});
  const cx=g.left+(x0+x1)/2*g.width,cy=g.top+(y0+y1)/2*g.height;
@@ -1209,7 +1209,9 @@ sumCv.onpointerup=sumCv.onpointercancel=()=>{
  let hit=(bs.find(([b,r])=>{const mx=r.width*.3,my=r.height*.3;return cx>r.left-mx&&cx<r.right+mx&&cy>r.top-my&&cy<r.bottom+my})||[])[0];
  /* big finger digits spill over their box: anything in the answer row goes to the nearest box */
  if(!hit&&bs.length){const r0=bs[0][1];if(cy>r0.top-r0.height*.35&&cy<r0.bottom+r0.height*.9)hit=bs.reduce((a,c)=>Math.abs(c[1].left+c[1].width/2-cx)<Math.abs(a[1].left+a[1].width/2-cx)?c:a)[0]}
- if(hit){SI.marks.pop();const b=SI.box[hit.dataset.p]||(SI.box[hit.dataset.p]={S:[],dg:null});b.S.push(t);b.dirty=true;SI.tm=setTimeout(sumRead,350)}
+ if(hit){SI.marks.pop();const b=SI.box[hit.dataset.p]||(SI.box[hit.dataset.p]={S:[],dg:null});b.S.push(t);b.dirty=true}
+ /* a new stroke cancels the pending read, so read again after any stroke while a box is waiting */
+ if(Object.values(SI.box).some(b=>b.dirty)){clearTimeout(SI.tm);SI.tm=setTimeout(sumRead,350)}
  sumUI();sumDraw();
 };
 $('#sclr').onclick=()=>{SI.marks=[];SI.box={};sumUI();sumDraw()};
@@ -1240,7 +1242,7 @@ function showAns(q){
  /* let the child write the answer boxes on the sum again; carry marks stay */
  if(SI.on){SI.box={};sumUI();sumDraw()}
  if(!wmode(q)){const g=document.querySelector(`#ans button[data-v="${q.ans}"]`);g&&g.classList.add('glow');return}
- document.querySelectorAll('.wc').forEach(c=>{c.querySelector('.wx').click();const p=+c.dataset.p;if(p<width(q,q.ans))c.insertAdjacentHTML('beforeend',`<span class="gh">${dg(q.ans,p)}</span>`)});
+ document.querySelectorAll('.wc').forEach(c=>{c.clear();const p=+c.dataset.p;if(p<width(q,q.ans))c.insertAdjacentHTML('beforeend',`<span class="gh">${dg(q.ans,p)}</span>`)});
 }
 const bigAsk=q=>q.isle==='tt'?L(`${q.a} jump${q.a>1?'s':''} of ${q.b}`,`${q.a} 个 ${q.b}`):q.op==='add'?(money(q)?L('How much money in all?','一共多少钱？'):L('How many in all?','一共是多少？')):q.op==='sub'?(money(q)?L('How much money is left?','还剩多少钱？'):L('How many are left?','还剩多少？')):L('Multiply in columns.','用竖式来乘。');
 
