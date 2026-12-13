@@ -274,7 +274,10 @@ body.home #ttl{visibility:hidden}
 .ttc{display:grid;gap:4px;padding:12px 18px;border-radius:22px;background:var(--tc);color:#fff;font-size:22px;font-weight:800;min-width:220px;flex:none}
 .ttc .tth{font-size:44px;text-align:center;line-height:1}
 .ttc div{padding:2px 12px;border-radius:10px;transition:opacity .3s}
-.ttc div.hid{opacity:0}.ttc div.on{background:rgba(255,255,255,.95);color:var(--ink)}
+.ttc div.hid{opacity:0}
+/* the row being asked: dark bold text on white in both themes, with a coral ring */
+.ttc div.on{background:#fff;color:#0f2b33;font-weight:800;box-shadow:0 0 0 3px var(--coral);transform:scale(1.05)}
+.ttc div.on em{color:#c8421f}
 .ttc em{font-style:normal}
 /* the Hint tab on the left of the question, and its panel */
 #set.on{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
