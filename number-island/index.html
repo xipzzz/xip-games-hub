@@ -279,6 +279,7 @@ body.home #ttl{visibility:hidden}
 .ttc div.hid{opacity:0}.ttc div.on{background:rgba(255,255,255,.95);color:var(--ink)}
 .ttc em{font-style:normal}
 /* the Hint tab on the left of the question, and its panel */
+#set.on{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 #play.on{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
 #play>.bar,#play>.ans{grid-column:1/-1}
 #play>.q{grid-column:2;grid-row:2;position:relative;padding-left:112px}
@@ -330,6 +331,11 @@ body.home #ttl{visibility:hidden}
 .wbtn .sm{box-shadow:0 4px 0 var(--line)}
 .tools{gap:12px;flex-wrap:wrap}
 #wmode{min-height:56px}
+.sumink{position:absolute;display:none;touch-action:none;z-index:1;border-radius:22px;cursor:crosshair}
+#sclr[hidden],#schk[hidden]{display:none}
+/* column sums: the sum says it all, so give its rows the room */
+#play.col .ask{display:none}
+#play.col .wc{height:96px}
 @media(max-width:759px){
  #play>.q{padding-left:62px}
  .hintb{left:6px;width:48px;padding:10px 0;border-radius:18px}
@@ -426,7 +432,8 @@ body.home #ttl{visibility:hidden}
       <div class="eq"><b id="eqt"></b><button class="say" id="sayq" aria-label="Read the question"><svg><use href="#ic-sound"/></svg></button></div>
       <div class="ask" id="ask"></div>
       <div class="stage" id="stage"></div>
-      <div class="tools"><button class="big alt" id="help"><svg><use href="#ic-hand"/></svg><span id="helpt">Count with fingers</span></button><button class="sm" id="wmode"><svg><use href="#ic-pen"/></svg><span id="wmodet">Write it</span></button></div>
+      <canvas class="sumink" id="sumink" aria-label="Write on the sum"></canvas>
+      <div class="tools"><button class="big alt" id="help"><svg><use href="#ic-hand"/></svg><span id="helpt">Count with fingers</span></button><button class="sm" id="sclr" hidden><svg><use href="#ic-again"/></svg><span id="sclrt">Clear marks</span></button><button class="big" id="schk" hidden><svg><use href="#ic-check"/></svg><span id="schkt">Check</span></button><button class="sm" id="wmode"><svg><use href="#ic-pen"/></svg><span id="wmodet">Write it</span></button></div>
     </div>
     <div class="ans" id="ans"></div>
     <div class="hback" id="hback"></div>
@@ -522,7 +529,14 @@ const yay=()=>{tone(523,.15);tone(659,.15,.1);tone(784,.3,.2)};
 const oops=()=>{tone(300,.2,0,'triangle');tone(240,.3,.15,'triangle')};
 const tick=n=>tone(420+n*25,.12,0,'triangle',.1);
 let VO={en:null,zh:null};
-const pickVoice=()=>{try{const vs=speechSynthesis.getVoices(),f=(...r)=>{for(const x of r){const v=vs.find(v=>x.test(v.lang));if(v)return v}return null};VO={en:f(/en[-_]SG/i,/en[-_]GB/i,/^en/i),zh:f(/zh[-_]SG/i,/zh[-_]CN/i,/cmn/i,/zh[-_]Hans/i,/^zh/i)}}catch(e){}};
+/* when a sentence has no recorded clip, the browser speaks it: pick its most natural voice.
+   macOS lists its novelty and robot voices (Eddy, Fred, Zarvox...) first, so they are skipped */
+const ROBOT=/^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Eddy|Flo|Fred|Good News|Grandma|Grandpa|Jester|Junior|Kathy|Organ|Ralph|Reed|Rocko|Sandy|Shelley|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/i;
+const vScore=(v,lg)=>{const n=v.name;if(ROBOT.test(n))return -1;let s=/Premium/i.test(n)?60:/Enhanced|Natural|Neural/i.test(n)?50:/Google/i.test(n)?40:0;
+ if(lg==='en'){if(/Zoe|Ava|Samantha|Allison|Susan|Karen|Moira|Tessa|Serena|Kate|Martha|Stephanie|Libby|Sonia/i.test(n))s+=20;if(/Female/i.test(n))s+=3;let gb=false;try{gb=VSEL.en==='bf_emma'}catch(e){}if(gb&&/en[-_]GB/i.test(v.lang))s+=15;if(/en[-_](SG|GB|US|AU|IE)/i.test(v.lang))s+=5}
+ else{if(/Tingting|Lili|Yue|Meijia|普通话|Xiaoxiao/i.test(n))s+=20;if(/zh[-_](CN|SG)|cmn/i.test(v.lang))s+=8}
+ return s};
+const pickVoice=()=>{try{const vs=speechSynthesis.getVoices(),best=(lg,re)=>{let b=null,bs=-1;vs.forEach(v=>{if(!re.test(v.lang))return;const s=vScore(v,lg);if(s>bs){bs=s;b=v}});return b};VO={en:best('en',/^en/i),zh:best('zh',/^(zh|cmn)/i)}}catch(e){}};
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
 /* if the voice never starts (some in-app viewers block it), say so once instead of failing quietly */
 const noVoice=()=>{if(spoke||warned||!sound)return;warned=true;toast(L("I can't talk in this viewer. Open the link in Safari or Chrome to hear me.",'这里不能播放语音。请用 Safari 或 Chrome 打开链接。'),1,6000)};
@@ -561,7 +575,7 @@ const playClips=(t,vid)=>{const V=VB[vid||VSEL[LANG]],B=V&&V.B,c=ac;if(!B||!c)re
  vq=q;spoke=true;return true};
 window.__ni={vm:()=>VM,VB,VSEL,vchain,playClips,vol:()=>VOL,q:q=>{S.qs[S.i]=q;ask()}};
 const say=t=>{if(!sound)return;if(playClips(t))return;if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){noVoice();return}
- try{const ss=speechSynthesis,go=()=>{const voice=VO[LANG],u=new SpeechSynthesisUtterance(t);u.lang=voice?voice.lang:L('en-GB','zh-CN');u.rate=L(.92,.88);u.pitch=1.15;if(voice)u.voice=voice;u.onstart=()=>{spoke=true};try{ss.resume()}catch(e){}ss.speak(u)};
+ try{const ss=speechSynthesis,go=()=>{if(!VO[LANG])pickVoice();const voice=VO[LANG],u=new SpeechSynthesisUtterance(t);u.lang=voice?voice.lang:L('en-GB','zh-CN');u.rate=L(.95,.9);u.pitch=1;if(voice)u.voice=voice;u.onstart=()=>{spoke=true};try{ss.resume()}catch(e){}ss.speak(u)};
   if(ss.speaking||ss.pending){ss.cancel();setTimeout(go,80)}else go();
   if(!spoke)setTimeout(noVoice,4500)}catch(e){noVoice()}};
 const setSnd=()=>{const b=$('#snd');b.classList.toggle('off',!sound);b.querySelector('use').setAttribute('href',sound?'#ic-sound':'#ic-mute');b.setAttribute('aria-pressed',String(sound));b.setAttribute('aria-label',sound?L('Sound is on','声音开着'):L('Sound is off','声音关了'))};
@@ -570,7 +584,7 @@ function setView(){
  outfitView();
  $('#sv1').textContent=L('Voice','声音');$('#sv2').textContent=L('Tap a voice to hear it. Your pick is saved on this device.','点一个声音试听。选好的声音会保存在这台设备上。');$('#sv3').textContent=L('Volume','音量');
  document.querySelectorAll('.vlist').forEach(el=>{const lg=el.dataset.lg;el.innerHTML=VOICES[lg].map(([id,nm,en,zh])=>`<button class="vc${VSEL[lg]===id?' on':''}" data-v="${id}"${lg==='zh'?' lang="zh"':''}><span class="nm"><b>${nm}</b><small>${L(en,zh)}</small></span><span class="pl"><svg><use href="#ic-play"/></svg></span></button>`).join('');
-  el.querySelectorAll('.vc').forEach(b=>b.onclick=()=>{const id=b.dataset.v;VSEL[lg]=id;try{localStorage.setItem('numberIsland.voice.'+lg,id)}catch(e){}
+  el.querySelectorAll('.vc').forEach(b=>b.onclick=()=>{const id=b.dataset.v;VSEL[lg]=id;pickVoice();try{localStorage.setItem('numberIsland.voice.'+lg,id)}catch(e){}
    el.querySelectorAll('.vc').forEach(x=>x.classList.toggle('on',x===b));unlock();b.classList.add('ld');
    loadV(id).then(()=>{b.classList.remove('ld');if(!sound)return;stopClips();if(!playClips(HELLO[lg],id))toast(L('This voice did not load. Check the internet and try again.','这个声音没有加载好，请检查网络再试一次。'),1,3000)})})});
  const r=$('#vol');r.value=VOL;$('#volv').textContent=Math.round(VOL*100)+'%';
@@ -950,10 +964,10 @@ function colHTML(q,v={}){
   [0,1].forEach(k=>{h+=row(k?'<b class="ks">+</b>':'',p=>{const d=v.pr[k][p];return d==null?['']:[d,(k&&p===0?'kz':'kp')+(v.rh===k||v.rh===2?' krh':'')]},'',v.rh===k||v.rh===2?'krh':'')});
   h+='<span class="kl"></span>';
  }
- h+=row('',p=>{if(p>=width(q,q.ans))return ['',v.hi===p?'kb':''];const d=v.an&&v.an[p];return [d!=null?`<i class="kw">${d}</i>`:`<i class="${v.qm===p?'':'kq'}">?</i>`,'ka kb']},'.','ka');
+ h+=row('',p=>{if(p>=width(q,q.ans))return ['',v.hi===p?'kb':''];const d=v.an&&v.an[p];return [d!=null?`<i class="kw" data-p="${p}">${d}</i>`:`<i class="${v.qm===p?'':'kq'}" data-p="${p}">?</i>`,'ka kb']},'.','ka');
  return `<div class="colw" style="grid-template-columns:${tmpl}">${h}</div>`;
 }
-const colPic=q=>colHTML(q)+`<div class="lbl">${money(q)?L('Line up the dots. Start with the cents. Stuck? Tap Hint.','小数点对齐，从分开始。不会就点“提示”。'):L('Start with the ones. Stuck? Tap Hint.','从个位开始。不会就点“提示”。')}</div>`;
+const colPic=q=>colHTML(q);
 const arrPic=q=>`<div class="arr" style="--tc:${TTC[q.b-1]};grid-template-columns:repeat(${q.b},auto)">${rep(q.a*q.b,()=>'<i></i>')}</div><div class="lbl">${L(`${q.a} row${q.a>1?'s':''} of ${q.b}`,`${q.a} 行，每行 ${q.b} 个`)}</div>`;
 const ttCard=(T,upto=10,hi=0)=>`<div class="ttc" style="--tc:${TTC[T-1]}"><b class="tth">× ${T}</b>${rep(10,i=>`<div class="${i+1===hi?'on':''}${i<upto?'':' hid'}">${i+1} × ${T} = <em>${(i+1)*T}</em></div>`)}</div>`;
 
@@ -1048,7 +1062,7 @@ function smallSteps(q){
 
 /* ---------- the Hint panel ---------- */
 const H={st:[],i:0,q:null};
-const plain=h=>h.replace(/<em>\?<\/em>/g,L(' what',' 多少')).replace(/<[^>]+>/g,'').replace(/ … /g,', ');
+const plain=h=>h.replace(/<em>\?<\/em>/g,L(' what',' 多少')).replace(/<[^>]+>/g,'').replace(/ … /g,', ').replace(/ \+ /g,L(' plus ','加')).replace(/ − /g,L(' take away ','减')).replace(/ × /g,L(' times ','乘')).replace(/ = /g,L(' equals ','等于')).replace(/ → /g,L(' becomes ','变成'));
 function hintShow(on){$('#play').classList.toggle('hopen',on);$('#hintb').setAttribute('aria-expanded',String(on));$('#hintp').setAttribute('aria-hidden',String(!on));if(on)hintDraw()}
 function hintReset(q){H.st=[];H.i=0;H.q=q;hintShow(false);$('#hintb').classList.remove('nudge')}
 function hintOpen(){
@@ -1151,15 +1165,67 @@ function padInit(q){
   c.draw();
  });
  $('#wclr').onclick=()=>document.querySelectorAll('.wc').forEach(c=>c.querySelector('.wx').click());
- $('#wchk').onclick=()=>{
-  if(S.lock)return;const cs=[...document.querySelectorAll('.wc')];cs.forEach(c=>{if(c.dirty)readCell(c)});
-  let on=false,gap=false;for(const c of cs){if(c.dg==null){if(on)gap=true}else on=true}
-  if(!on){toast(L('Write the answer in the boxes first','先把答案写在格子里'),1,2500);return}
-  if(gap){toast(L('Fill every box after the first one','从第一格开始，每一格都要写'),1,2500);return}
-  answer(null,cs.reduce((t,c)=>t+(c.dg==null?0:c.dg*10**(+c.dataset.p)),0));
- };
+ $('#wchk').onclick=checkWritten;
 }
 addEventListener('resize',()=>document.querySelectorAll('.wc').forEach(c=>c.draw&&c.draw()));
+
+/* ---------- writing straight on the column sum ----------
+   ink near a ? box is read as that box's digit; ink anywhere else (carry marks, working out) is only for the child.
+   points are kept as fractions of the sum's grid, so the ink stays put when the stage zooms or the Hint panel opens */
+const SI={on:false,marks:[],box:{},cur:null,tm:0};
+const sumCv=$('#sumink'),sumCx=sumCv.getContext('2d');
+const sumGrid=()=>{const g=$('#stage .colw');return g&&g.getBoundingClientRect()};
+const sumBoxes=()=>[...document.querySelectorAll('#stage .ka i[data-p]')];
+function sumPlace(){
+ if(!SI.on){sumCv.style.display='none';return}
+ const st=$('#stage'),k=window.devicePixelRatio||1;sumCv.style.display='block';
+ Object.assign(sumCv.style,{left:st.offsetLeft+'px',top:st.offsetTop+'px',width:st.offsetWidth+'px',height:st.offsetHeight+'px'});
+ const w=Math.round(st.offsetWidth*k),h=Math.round(st.offsetHeight*k);if(sumCv.width!==w||sumCv.height!==h){sumCv.width=w;sumCv.height=h}
+ sumDraw();
+}
+function sumDraw(){
+ const k=window.devicePixelRatio||1,c=sumCv.getBoundingClientRect(),g=sumGrid();sumCx.setTransform(k,0,0,k,0,0);sumCx.clearRect(0,0,c.width,c.height);if(!g||!SI.on)return;
+ const X=p=>g.left-c.left+p.x*g.width,Y=p=>g.top-c.top+p.y*g.height;
+ sumCx.lineCap=sumCx.lineJoin='round';sumCx.lineWidth=Math.max(3.5,g.height/75);sumCx.strokeStyle='#1f5fa8';
+ [...SI.marks,...Object.values(SI.box).flatMap(b=>b.S)].forEach(t=>{sumCx.beginPath();t.forEach((p,i)=>i?sumCx.lineTo(X(p),Y(p)):sumCx.moveTo(X(p),Y(p)));if(t.length===1)sumCx.lineTo(X(t[0])+.1,Y(t[0]));sumCx.stroke()});
+ /* what was read, small at the corner of each box */
+ sumBoxes().forEach(b=>{const d=SI.box[b.dataset.p];if(!d||d.dg==null)return;const r=b.getBoundingClientRect(),f=Math.max(14,r.height*.3),x=r.right-c.left-f*.35,y=r.bottom-c.top-f*.35;
+  sumCx.fillStyle='#0e8c87';sumCx.beginPath();sumCx.arc(x,y,f*.68,0,7);sumCx.fill();sumCx.fillStyle='#fff';sumCx.font=`800 ${f}px "Baloo 2",system-ui,sans-serif`;sumCx.textAlign='center';sumCx.textBaseline='middle';sumCx.fillText(String(d.dg),x,y+f*.06);sumCx.textAlign='start';sumCx.textBaseline='alphabetic'});
+}
+const sumRedraw=()=>requestAnimationFrame(()=>requestAnimationFrame(sumPlace));
+function sumReset(q){SI.on=!!(q&&q.col);SI.marks=[];SI.box={};SI.cur=null;clearTimeout(SI.tm);sumUI();sumRedraw()}
+const sumInk=()=>SI.marks.length||Object.values(SI.box).some(b=>b.S.length);
+function sumUI(){const on=SI.on&&sumInk();$('#sclr').hidden=!on;$('#schk').hidden=!(on&&!wmode(S.qs[S.i]||{}));$('#sclrt').textContent=L('Clear marks','擦掉笔迹');$('#schkt').textContent=L('Check','检查')}
+function sumRead(){const g=sumGrid();if(!g)return;Object.values(SI.box).forEach(b=>{if(!b.dirty)return;b.dirty=false;const r=b.S.length?DIG.read(b.S.map(t=>t.map(p=>({x:p.x*g.width,y:p.y*g.height})))):null;b.dg=r?r.d:null});sumDraw()}
+const sumAt=e=>{const g=sumGrid();return {x:(e.clientX-g.left)/g.width,y:(e.clientY-g.top)/g.height}};
+sumCv.onpointerdown=e=>{if(!SI.on||S.lock||S.intro||!sumGrid())return;e.preventDefault();try{sumCv.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(SI.tm);SI.cur=[sumAt(e)];SI.marks.push(SI.cur);sumDraw()};
+sumCv.onpointermove=e=>{if(!SI.cur)return;(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(v=>SI.cur.push(sumAt(v)));sumDraw()};
+sumCv.onpointerup=sumCv.onpointercancel=()=>{
+ const t=SI.cur;if(!t)return;SI.cur=null;const g=sumGrid();
+ /* a stroke whose middle lands on or near a ? box belongs to that box */
+ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;t.forEach(p=>{x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)});
+ const cx=g.left+(x0+x1)/2*g.width,cy=g.top+(y0+y1)/2*g.height;
+ const bs=sumBoxes().map(b=>[b,b.getBoundingClientRect()]);
+ let hit=(bs.find(([b,r])=>{const mx=r.width*.3,my=r.height*.3;return cx>r.left-mx&&cx<r.right+mx&&cy>r.top-my&&cy<r.bottom+my})||[])[0];
+ /* big finger digits spill over their box: anything in the answer row goes to the nearest box */
+ if(!hit&&bs.length){const r0=bs[0][1];if(cy>r0.top-r0.height*.35&&cy<r0.bottom+r0.height*.9)hit=bs.reduce((a,c)=>Math.abs(c[1].left+c[1].width/2-cx)<Math.abs(a[1].left+a[1].width/2-cx)?c:a)[0]}
+ if(hit){SI.marks.pop();const b=SI.box[hit.dataset.p]||(SI.box[hit.dataset.p]={S:[],dg:null});b.S.push(t);b.dirty=true;SI.tm=setTimeout(sumRead,350)}
+ sumUI();sumDraw();
+};
+$('#sclr').onclick=()=>{SI.marks=[];SI.box={};sumUI();sumDraw()};
+$('#schk').onclick=()=>checkWritten();
+{const st=$('#stage');new MutationObserver(sumRedraw).observe(st,{childList:true});if(window.ResizeObserver)new ResizeObserver(sumRedraw).observe(st);addEventListener('resize',sumRedraw)}
+/* Check: the ? boxes on the sum win when the child wrote there; otherwise the boxes at the bottom */
+function checkWritten(){
+ if(S.lock)return;const q=S.qs[S.i];
+ const read=(cells)=>{let on=false,gap=false,v=0;cells.forEach(([p,d])=>{if(d==null){if(on)gap=true}else{on=true;v+=d*10**p}});return {on,gap,v}};
+ sumRead();const n=width(q,q.ans);
+ let r=SI.on?read(list(0,n-1).reverse().map(p=>[p,SI.box[p]?SI.box[p].dg:null])):{on:false};
+ if(!r.on){const cs=[...document.querySelectorAll('.wc')];cs.forEach(c=>{if(c.dirty)readCell(c)});r=read(cs.map(c=>[+c.dataset.p,c.dg]))}
+ if(!r.on){toast(L('Write the answer in the boxes first','先把答案写在格子里'),1,2500);return}
+ if(r.gap){toast(L('Fill every box after the first one','从第一格开始，每一格都要写'),1,2500);return}
+ answer(null,r.v);
+}
 function setAns(q){
  const w=wmode(q),A=$('#ans');
  $('#wmodet').textContent=w?L('Tap answers','点选答案'):L('Write it','用手写');$('#wmode use').setAttribute('href',w?'#ic-tap':'#ic-pen');
@@ -1167,10 +1233,12 @@ function setAns(q){
  A.className='ans';A.innerHTML=(isBig(q)?optsBig(q):opts(q)).map(v=>`<button data-v="${v}">${fmtN(q,v)}</button>`).join('');
  document.querySelectorAll('#ans button').forEach(b=>b.onclick=()=>answer(b,+b.dataset.v));
 }
-$('#wmode').onclick=()=>{const q=S.qs[S.i];if(!q||S.intro)return;WM=!wmode(q);try{localStorage.setItem('numberIsland.write',WM?'1':'0')}catch(e){}setAns(q);if(H.st.length){H.st=steps(q);H.i=Math.min(H.i,H.st.length-1);if($('#play').classList.contains('hopen'))hintDraw()}};
+$('#wmode').onclick=()=>{const q=S.qs[S.i];if(!q||S.intro)return;WM=!wmode(q);try{localStorage.setItem('numberIsland.write',WM?'1':'0')}catch(e){}setAns(q);sumUI();if(H.st.length){H.st=steps(q);H.i=Math.min(H.i,H.st.length-1);if($('#play').classList.contains('hopen'))hintDraw()}};
 /* after two misses: light up the right button, or show the digits faintly in the boxes to copy */
 function showAns(q){
  S.lock=false;
+ /* let the child write the answer boxes on the sum again; carry marks stay */
+ if(SI.on){SI.box={};sumUI();sumDraw()}
  if(!wmode(q)){const g=document.querySelector(`#ans button[data-v="${q.ans}"]`);g&&g.classList.add('glow');return}
  document.querySelectorAll('.wc').forEach(c=>{c.querySelector('.wx').click();const p=+c.dataset.p;if(p<width(q,q.ans))c.insertAdjacentHTML('beforeend',`<span class="gh">${dg(q.ans,p)}</span>`)});
 }
@@ -1197,7 +1265,7 @@ const TIPS=new Proxy({},{get:(_,op)=>TIPS_EN[op].map((t,i)=>LANG==='zh'?[...TIPS
 const sayTip=t=>say(L(`${t[0]}. ${t[1]}`,`${t[0]}。${t[1]}`));
 const exQ=(op,l)=>{const [a,b,o]=TIPS[op][l][2];if(BIGS.includes(op))return mkQ(op,l,o,a,b);return {op,l,a,b,ans:op==='add'?a+b:op==='sub'?a-b:op==='mul'?a*b:a/b}};
 function lesson(){
- stopF();hintShow(false);S.intro=true;S.lock=true;const q=exQ(S.op,S.lvl),t=TIPS[S.op][S.lvl];
+ stopF();hintShow(false);sumReset(null);S.intro=true;S.lock=true;const q=exQ(S.op,S.lvl),t=TIPS[S.op][S.lvl];
  $('#dots').innerHTML='';
  $('#eqt').innerHTML=`${eqStr(q)} = <span class="qm">${fmtN(q,q.ans)}</span>`;
  $('#ask').innerHTML=`<span class="tipname">${t[0]}</span>${t[1]}`;
@@ -1223,7 +1291,9 @@ const fitStage=st=>{
  const cs=getComputedStyle(st),ah=st.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-(fw&&!solo?fw.offsetHeight+12:0),aw=st.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
  if(!kids.length||ah<=0||aw<=0)return;
  const ext=()=>{let t=1e9,b=-1e9,l=1e9,r=-1e9;kids.flatMap(k=>/frames|bondrow/.test(k.className)?[...k.children]:[k]).forEach(k=>{const x=box(k);if(!x.height&&!x.width)return;t=Math.min(t,x.top);b=Math.max(b,x.bottom);l=Math.min(l,x.left);r=Math.max(r,x.right)});return[b-t,r-l]};
- let z=1;for(let n=0;n<4;n++){const[h,w]=ext();const f=Math.min(ah/h,aw/w);if(n===0&&f>1.08){z=Math.min(1.6,f*.92);kids.forEach(k=>k.style.zoom=z);continue}if(h<=ah+1&&w<=aw+1)break;z*=Math.max(.3,f*.97);kids.forEach(k=>k.style.zoom=z)}
+ /* a column sum is written on with a finger, so it may grow to fill the stage; pictures stop at 1.6x */
+ const cap=st.querySelector(':scope>.colw')?6:1.6;
+ let z=1;for(let n=0;n<4;n++){const[h,w]=ext();const f=Math.min(ah/h,aw/w);if(n===0&&f>1.08){z=Math.min(cap,f*.95);kids.forEach(k=>k.style.zoom=z);continue}if(h<=ah+1&&w<=aw+1)break;z*=Math.max(.3,f*.97);kids.forEach(k=>k.style.zoom=z)}
 };
 ['#stage','#fstage'].forEach(id=>{const st=$(id);let q=0;const go=()=>{cancelAnimationFrame(q);q=requestAnimationFrame(()=>fitStage(st))};
  new MutationObserver(go).observe(st,{childList:true});if(window.ResizeObserver)new ResizeObserver(go).observe(st);addEventListener('resize',go)});
@@ -1244,8 +1314,8 @@ function ask(){
  $('#ask').textContent=askText(q);
  pic(q);
  $('#helpt').textContent=hands(q)?L('Count with fingers','用手指数'):L('Count with me','跟我一起数');
- $('#help').style.display=isBig(q)?'none':'';$('#hintt').textContent=L('Hint','提示');
- hintReset(q);setAns(q);
+ $('#help').style.display=isBig(q)?'none':'';$('#play').classList.toggle('col',!!q.col);$('#hintt').textContent=L('Hint','提示');
+ hintReset(q);setAns(q);sumReset(q);
  say(speakQ(q));
 }
 const helpRun=()=>{const q=S.qs[S.i];const fin=()=>{if(!S.intro&&S.tries>=2)showAns(q)};
@@ -1261,7 +1331,7 @@ function answer(btn,v){
   S.lock=true;if(btn)btn.classList.add('yes');else document.querySelectorAll('.wc').forEach(c=>c.classList.add('ok'));yay();confetti(24);
   const w=pick(L(['Great job!','You got it!','Super!','Well done!','Yes!'],['真棒！','答对了！','太好了！','做得好！','对啦！']));toast(w);say(L(`${w} ${fmtN(q,q.a)} ${WORD[q.op]} ${fmtN(q,q.b)} is ${fmtN(q,q.ans)}`,`${w}${fmtN(q,q.a)}${WORD[q.op]}${fmtN(q,q.b)}等于${fmtN(q,q.ans)}`));
   $('#eqt').innerHTML=`${eqStr(q)} = <span style="color:var(--ok)">${fmtN(q,q.ans)}</span>`;
-  stopF();hintShow(false);const st=$('#stage');
+  stopF();hintShow(false);sumReset(null);const st=$('#stage');
   /* big numbers: show the whole worked sum */
   if(q.col){st.innerHTML=colHTML(q,steps(q,true).at(-1).v);S.at=setTimeout(()=>{if(cur!=='play')return;S.i++;if(S.i<QN)ask();else finish()},3000);return}
   if(q.isle==='tt'){st.innerHTML=ttCard(q.b,10,q.a);S.at=setTimeout(()=>{if(cur!=='play')return;S.i++;if(S.i<QN)ask();else finish()},2600);return}
@@ -1272,7 +1342,7 @@ function answer(btn,v){
  }else{
   S.tries++;S.miss++;oops();
   if(btn){btn.classList.add('no');btn.disabled=true}
-  else{const p=$('.wpad');p.classList.remove('bad');void p.offsetWidth;p.classList.add('bad')}
+  else{const p=$('.wpad');if(p){p.classList.remove('bad');void p.offsetWidth;p.classList.add('bad')}}
   /* say what was read from the boxes, so a misread digit is easy to spot */
   const rd=btn?'':L(`I read ${fmtN(q,v)}. `,`我看到的是 ${fmtN(q,v)}。`);
   if(isBig(q)){
