@@ -6,7 +6,7 @@
 <title>Number Island</title>
 <meta name="claude:search" content="Number Island is a playful math game for young children of about seven, covering addition, subtraction, multiplication and division with small numbers. Children pick an island, answer picture questions with big buttons, and can watch animated 3D hands fold and raise fingers to count. It looks like a bright sea and sand children's learning app with a friendly otter guide, in the spirit of tablet learning games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Noto+Sans+SC:wght@700;900&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#e6f6f3;--card:#ffffff;--ink:#0f2b33;--mut:#4b666c;--sea:#0e8c87;--sea2:#0a6d69;--line:#cfe6e2;--deep:#139790;
 --sand:#ffd35c;--sand2:#e8b53a;--coral:#ff6a48;--coral2:#d94c2c;--ok:#1fae5b;--skin:#ffd35c;--skin2:#e5ad2e;--skinB:#ff8e6e;--skinB2:#e0664a}
@@ -388,6 +388,162 @@ body.home #ttl{visibility:hidden}
  .big{min-height:54px}
  .maker{padding:10px;gap:8px}.stp b{font-size:40px}.stp button,.ops button{width:44px;height:44px;font-size:24px}.ops{grid-template-columns:repeat(2,44px)}
 }
+/* ---------- 乘法口诀 · 唱一唱: the times-table chant ---------- */
+:root{--cok:#1fae5b;--cokb:#e3f6ea;--cokt:#157a40;--cbad:#f0a35a;--cbadb:#fff1e0;--cbadt:#c2410c;--cdash:#9cc7c1;--cfaint:#c3d9d6;--coll:#0b7d78;--collb:#e2f4f2;--cbub:#fff7dc;--cbubt:#0f2b33}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--cokb:#143f2c;--cokt:#8be6b1;--cbadb:#3f2a15;--cbadt:#ffb47e;--cdash:#3f6f77;--cfaint:#355f68;--coll:#5fd6cd;--collb:#0f4647;--cbub:#3a3218;--cbubt:#fff3c4}}
+:root[data-theme=dark]{--cokb:#143f2c;--cokt:#8be6b1;--cbadb:#3f2a15;--cbadt:#ffb47e;--cdash:#3f6f77;--cfaint:#355f68;--coll:#5fd6cd;--collb:#0f4647;--cbub:#3a3218;--cbubt:#fff3c4}
+.zh{font-family:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif}
+/* the island on the map */
+.isle.chant .sym svg{width:32px;height:32px;color:#fff}
+.isle.chant .hd>div:nth-child(2){flex:1}
+.newb{align-self:flex-start;background:var(--coral);color:#fff;font-weight:800;border-radius:12px;padding:1px 12px;font-size:17px}
+.cl{min-height:92px;border-radius:24px;background:#fff6dc;color:#3a2a00;border:3px solid var(--sand2);box-shadow:0 4px 0 var(--sand2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-weight:800;padding:6px 4px;transition:transform .1s}
+.cl:active{transform:scale(.96)}
+.cl .cln{font-size:24px;line-height:1.15}
+.cl .cls{font-size:14px;color:#6b5413;line-height:1.2}
+.cl.ch .cls{color:#c2410c}
+.cl.on{background:#fff;border-color:var(--coral);box-shadow:0 4px 0 var(--coral2)}
+.crow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.crow .sm{background:#fff;border-color:#fff;color:#3a2a00;box-shadow:0 4px 0 var(--sand2)}
+.crow .sm svg{width:22px;height:22px}
+.crow #calong svg{color:var(--sea)}.crow #cturn svg{color:var(--coral)}
+.crow small{margin-left:auto;color:#6b5413;font-weight:700;font-size:15px;text-align:right}
+.crow small button{font-weight:800;color:#0a6d69;text-decoration:underline;background:none;padding:0;min-height:0}
+/* the header streak */
+.cstk{display:none;background:rgba(255,255,255,.2);border-radius:14px;padding:4px 14px;font-weight:800;font-size:18px;white-space:nowrap}
+body.chant .cstk.on{display:block}
+/* the play screen: ladder on the left, the line in the middle */
+#chant.on{display:flex;flex-direction:column;gap:14px;flex:1;min-height:0}
+#chant [hidden]{display:none!important}
+.cl-lad{flex:none;background:var(--card);border:3px solid var(--line);border-radius:22px;padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.clh{display:flex;align-items:center;gap:12px}
+.cl-lad h3{margin:0;font-size:16px;color:var(--mut);flex:none}
+.clh .clp{flex:1}
+.clrows{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:3px;scrollbar-width:none;scroll-behavior:smooth}
+.clrows::-webkit-scrollbar{display:none}
+.clr{display:contents}
+.clc{flex:none;padding:3px 12px;border-radius:12px;background:var(--bg);color:var(--mut);font-weight:800;font-size:20px;line-height:1.3;border:3px solid transparent;opacity:.7;white-space:nowrap;word-spacing:.18em}
+.clc.dn{background:var(--cokb);color:var(--cokt);opacity:1}
+.clc.mis{background:var(--cbadb);color:var(--cbadt);opacity:1}
+.clc.cur{background:var(--card);color:var(--ink);border-color:var(--coral);opacity:1}
+.clp{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--mut);font-size:16px;flex:none}
+.clp i{flex:1;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.clp i b{display:block;height:100%;width:0;background:var(--ok);border-radius:5px;transition:width .4s}
+.cl-pp{display:none;margin-top:10px}
+.cl-main{flex:1;position:relative;background:var(--card);border:3px solid var(--line);border-radius:28px;padding:22px 22px 18px;display:flex;flex-direction:column;align-items:center;gap:14px;min-height:0;overflow-y:auto}
+.cl-ott{position:absolute;right:16px;top:12px;width:84px}
+.cl-steps{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;padding-right:70px;padding-left:70px}
+.cl-steps span{padding:3px 12px;border-radius:12px;background:var(--bg);color:var(--mut);font-weight:800;font-size:15px}
+.cl-steps span.on{background:var(--cbadb);color:var(--cbadt)}
+.cl-steps svg{width:18px;height:18px;color:var(--mut)}
+.cl-beat{display:flex;gap:14px;align-items:center;min-height:40px}
+.cl-beat i{width:28px;height:28px;border-radius:50%;background:var(--line);transition:background .12s,transform .12s}
+.cl-beat i.on{background:var(--sand2);transform:scale(1.18)}
+.cl-beat b{background:var(--coral);color:#fff;border-radius:14px;padding:2px 16px;font-size:20px;visibility:hidden}
+.cl-beat b.on{visibility:visible;animation:pop .3s}
+.cl-cue{margin:0;font-weight:800;color:var(--mut);font-size:18px;text-align:center;padding:0 60px}
+.cl-bub{background:var(--cbub);color:var(--cbubt);border:3px solid var(--sand2);border-radius:24px;padding:10px 22px;font-size:clamp(20px,2.5vw,27px);font-weight:800;line-height:1.3;max-width:min(560px,100%);text-align:center}
+.cl-bub small{display:block;font-size:.72em}
+.cl-hl{margin:0 0 -6px;font-weight:800;color:var(--mut);font-size:16px}
+.cl-line{display:flex;justify-content:center;gap:clamp(10px,2.2vw,18px);font-size:clamp(54px,13vw,112px);margin:clamp(4px,2vh,26px) 0 4px}
+.cb{min-width:1.32em;height:1.48em;padding:0 .14em;border-radius:.25em;border:4px dashed var(--cdash);color:var(--cfaint);display:grid;place-items:center;font-weight:800;line-height:1;transition:transform .15s,background .15s,border-color .15s,color .15s}
+.cb.cba{margin-left:clamp(6px,2vw,18px)}
+/* with no microphone or taps showing, the buttons sit at the bottom of the card */
+.cl-mic[hidden]+.cl-taps[hidden]+.cl-tools{margin-top:auto}
+.cb.q{color:var(--cdash)}
+.cb.oll{border-style:solid;border-color:var(--coll);background:var(--collb);color:var(--coll)}
+.cb.now{border-style:solid;border-color:var(--coral);color:var(--ink);background:var(--card);transform:scale(1.08)}
+.cb.ok{border-style:solid;border-color:var(--cok);background:var(--cokb);color:var(--cokt)}
+.cb.bad{border-style:solid;border-color:var(--cbad);background:var(--cbadb);color:var(--cbadt);animation:pop .3s}
+.cl-line.done .cb{animation:hop .45s}
+@keyframes hop{40%{transform:translateY(-12%)}}
+.cl-sub{margin:0;color:var(--mut);font-weight:700;font-size:16px;text-align:center}
+.cl-mic{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:auto;padding:30px 0 32px}
+.cl-bars{display:flex;gap:5px;align-items:center;height:48px;width:60px;visibility:hidden;justify-content:flex-end}
+.cl-bars i{width:7px;border-radius:4px;background:var(--coral);height:30%}
+.cl-mic.listen .cl-bars{visibility:visible}
+.cl-mic.listen .cl-bars i{animation:bar .8s ease-in-out infinite}
+.cl-bars i:nth-child(2){animation-delay:-.2s!important}.cl-bars i:nth-child(3){animation-delay:-.45s!important}.cl-bars i:nth-child(4){animation-delay:-.1s!important}.cl-bars i:nth-child(5){animation-delay:-.6s!important}
+@keyframes bar{50%{height:100%}}
+.cl-mb{width:104px;height:104px;border-radius:50%;background:var(--coral);color:#fff;display:grid;place-items:center;box-shadow:0 0 0 14px rgba(255,106,72,.18),0 0 0 28px rgba(255,106,72,.07);flex:none;transition:background .2s}
+.cl-mb svg{width:44px;height:44px}
+.cl-mic.idle .cl-mb{background:var(--line);color:var(--mut);box-shadow:none}
+.cl-mic.ready .cl-mb{animation:micp 1.2s ease-in-out infinite}
+.cl-mic.listen .cl-mb{animation:micl 1.6s ease-in-out infinite}
+@keyframes micp{50%{box-shadow:0 0 0 20px rgba(255,106,72,.32),0 0 0 38px rgba(255,106,72,.1);transform:scale(1.04)}}
+@keyframes micl{50%{box-shadow:0 0 0 18px rgba(255,106,72,.24),0 0 0 34px rgba(255,106,72,.1)}}
+.cl-mt{width:150px;text-align:left}
+.cl-mt b{display:block;font-size:22px;line-height:1.15}
+.cl-mt small{display:block;font-size:14px;font-weight:700;color:var(--mut);line-height:1.25}
+.cl-mic.idle .cl-mt{opacity:.6}
+.cl-taps{width:100%;max-width:640px;margin-top:auto}
+.cl-taps>button{font-size:clamp(34px,6vw,52px)}
+.cl-tools{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.cl-tools .sm{box-shadow:0 4px 0 var(--line)}
+.cl-tools .sm svg{color:var(--sea)}
+.cl-tools .sm.nudge{animation:nudge .9s 2}
+.cl-foot{margin:0;font-size:15px;color:var(--mut);font-weight:700;text-align:center}
+/* wide landscape screens (iPad sideways, computers): the ladder runs down the left */
+@media(orientation:landscape) and (min-width:900px){
+ #chant.on{display:grid;grid-template-columns:minmax(190px,240px) minmax(0,1fr);gap:20px}
+ .cl-lad{padding:16px 14px;gap:12px;border-radius:26px}
+ .clh{flex-direction:column;align-items:stretch;gap:10px}
+ .clrows{flex:1;min-height:0;flex-direction:column;overflow-x:hidden;overflow-y:auto}
+ .clr{display:flex;flex-wrap:wrap;gap:6px}
+ .cl-line{font-size:clamp(54px,min(8vw,13vh),112px)}
+}
+/* end of a round */
+.pop.cl-pop{max-width:720px;max-height:calc(100dvh - 40px);overflow:auto}
+.cl-pop .otter{width:110px}
+.cl-pop .cst{margin:0 0 14px;font-weight:800}
+.cl-new{display:flex;align-items:center;gap:14px;background:var(--cokb);color:var(--cokt);border-radius:20px;padding:8px 16px;margin:0 0 14px;text-align:left;font-weight:800;font-size:18px}
+.cl-new svg{width:70px;height:70px;flex:none;overflow:visible}
+.cl-new span{flex:1}
+.cl-rv{background:var(--cbub);color:var(--cbubt);border:3px solid var(--sand2);border-radius:22px;padding:12px 16px;text-align:left;display:flex;flex-direction:column;gap:10px;max-height:34vh;overflow:auto;margin-bottom:16px}
+.cl-rv h3{margin:0;font-size:18px}
+.rvi{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rvi .rl{background:var(--card);color:var(--ink);border-radius:14px;padding:3px 14px;font-size:28px;font-weight:900;line-height:1.3}
+.rvi small{flex:1;font-size:15px;font-weight:700;min-width:120px}
+.rvi.ok .rl{background:var(--cokb);color:var(--cokt)}
+.rvb{min-height:48px;border-radius:16px;background:var(--coral);color:#fff;font-weight:800;font-size:17px;padding:0 16px;display:inline-flex;gap:6px;align-items:center;box-shadow:0 4px 0 var(--coral2)}
+.rvb svg{width:20px;height:20px}
+.rvb.alt{background:var(--sea);box-shadow:0 4px 0 var(--sea2)}
+.rvb:disabled{opacity:.6}
+.cl-pop .ctrl .big.alt{background:var(--sea);box-shadow:0 5px 0 var(--sea2)}
+/* Settings: the parent switch for the microphone, and a locked outfit */
+.msw{display:flex;align-items:center;gap:14px;background:var(--card);border:3px solid var(--line);border-radius:18px;padding:12px 16px;text-align:left;width:100%;color:var(--ink)}
+.msw .nm{flex:1;font-weight:800;font-size:19px;line-height:1.25}
+.msw small{display:block;font-size:15px;font-weight:600;color:var(--mut);line-height:1.35;margin-top:2px}
+.sw{width:64px;height:38px;border-radius:19px;background:var(--line);position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;left:4px;top:4px;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.msw[aria-checked=true] .sw{background:var(--ok)}
+.msw[aria-checked=true] .sw::after{transform:translateX(26px)}
+.setc .note.mnote{font-weight:700}
+.oc.lk>svg{opacity:.4;filter:grayscale(.8)}
+.oc small{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mut);line-height:1.2;text-align:center}
+.oc small svg{width:14px;height:14px;flex:none}
+@media(max-width:759px){
+ #chant.on{gap:0}
+ .cl-main{padding:14px 12px;gap:10px}
+ .cl-ott{width:52px;right:10px;top:10px}
+ .cl-cue{padding:0 40px;font-size:17px}
+ .cl-steps{padding:0 46px}
+ .cl-mic{flex-direction:column;gap:34px;padding-top:34px}
+ .cl-bars{display:none}
+ .cl-mt{width:auto;text-align:center}
+ .cl-mb{width:96px;height:96px}
+ .crow small{margin-left:0;text-align:left;width:100%}
+ .cl .cln{font-size:19px}.cl .cls{font-size:12px}.cl{min-height:78px;border-radius:18px}
+ .cstk{font-size:15px;padding:3px 10px}
+}
+@media(max-width:599px){.cl-lad{display:none}.cl-pp{display:flex}
+ /* phones: room for the title while chanting; Settings is one tap away on the map */
+ body.chant #gear{display:none}body.chant .top h1{font-size:21px}}
+@media(max-width:620px){.isle.chant .lvls{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-height:760px) and (min-width:760px){
+ .cl-mb{width:92px;height:92px}
+ .cl-main{gap:10px}
+}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -416,12 +572,15 @@ body.home #ttl{visibility:hidden}
 <symbol id="ic-pen" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L15.8 4.8a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round"/><path d="M13.5 7l3.5 3.5" stroke="currentColor" stroke-width="2.2"/></symbol>
 <symbol id="ic-tap" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="7" rx="2" fill="currentColor"/><rect x="13" y="4" width="8" height="7" rx="2" fill="currentColor" opacity=".45"/><rect x="3" y="13" width="8" height="7" rx="2" fill="currentColor" opacity=".45"/><rect x="13" y="13" width="8" height="7" rx="2" fill="currentColor" opacity=".45"/></symbol>
 <symbol id="ic-again" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.1-5" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M4 3v5h5" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="ic-mic" viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="ic-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="2.4" fill="none"/></symbol>
 </defs>
 </svg>
 
 <header class="top">
   <button class="ib" id="back" aria-label="Back" style="visibility:hidden"><svg><use href="#ic-back"/></svg></button>
   <h1 id="ttl">Number Island</h1>
+  <span class="cstk" id="clstk" aria-live="polite"></span>
   <button class="ib" id="gear" aria-label="Settings"><svg><use href="#ic-gear"/></svg></button>
   <button class="ib" id="snd" aria-label="Sound on or off"><svg><use href="#ic-sound"/></svg></button>
 </header>
@@ -470,7 +629,39 @@ body.home #ttl{visibility:hidden}
       <div class="vgrp"><h3 lang="zh">华语</h3><div class="vlist" data-lg="zh"></div></div>
       <h2 id="so1">Ollie's outfit</h2>
       <div class="olist" id="olist"></div>
+      <h2 id="sm1">Times chant microphone</h2>
+      <button class="msw" id="micsw" role="switch" aria-checked="false"><span class="nm"><span id="sm2"></span><small id="sm3"></small></span><span class="sw" aria-hidden="true"></span></button>
+      <p class="note mnote" id="sm4"></p>
     </div>
+  </section>
+
+  <!-- the times-table chant: a ladder of lines, and the line being said -->
+  <section class="view" id="chant">
+    <aside class="cl-lad" aria-label="Lines">
+      <div class="clh"><h3 id="cladh">Chant ladder</h3><div class="clp"><i><b id="clbar"></b></i><span id="clcnt"></span></div></div>
+      <div class="clrows" id="clrows"></div>
+    </aside>
+    <div class="cl-main" id="clmain">
+      <svg class="otter cl-ott" viewBox="0 0 120 120" aria-hidden="true"><use href="#otter"/></svg>
+      <div class="cl-steps" id="clsteps"></div>
+      <div class="cl-beat" id="clbeat" aria-hidden="true"><i></i><i></i><b id="clgo1"></b></div>
+      <p class="cl-cue" id="clcue" aria-live="polite"></p>
+      <div class="cl-bub" id="clbub" aria-live="polite"></div>
+      <p class="cl-hl" id="clhl"></p>
+      <div class="cl-line" id="clline"></div>
+      <p class="cl-sub" id="clsub"></p>
+      <div class="cl-mic idle" id="clmicw"><span class="cl-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><button class="cl-mb" id="clmic"><svg><use href="#ic-mic"/></svg></button><div class="cl-mt"><b id="clmt"></b><small id="clms"></small></div></div>
+      <div class="ans cl-taps" id="cltaps"></div>
+      <div class="cl-tools">
+        <button class="big" id="clagain"><svg><use href="#ic-mic"/></svg><span id="clagaint"></span></button>
+        <button class="big alt" id="clturn"><svg><use href="#ic-mic"/></svg><span id="clturnt"></span></button>
+        <button class="sm" id="clhear"><svg><use href="#ic-sound"/></svg><span id="clheart"></span></button>
+        <button class="sm" id="clskip"><svg><use href="#ic-next"/></svg><span id="clskipt"></span></button>
+        <button class="sm" id="cltap"><svg><use href="#ic-tap"/></svg><span id="cltapt"></span></button>
+      </div>
+      <p class="cl-foot" id="clfoot"></p>
+    </div>
+    <div class="clp cl-pp"><i><b id="clbar2"></b></i><span id="clcnt2"></span></div>
   </section>
 
   <section class="view" id="fun">
@@ -494,6 +685,7 @@ body.home #ttl{visibility:hidden}
   <p id="dp"></p>
   <div class="ctrl"><button class="sm" id="dmap">Islands</button><button class="big" id="dagain"><svg><use href="#ic-again"/></svg><span id="dagt">Play again</span></button></div>
 </div></div>
+<div class="ov" id="cdone"><div class="pop cl-pop" id="cdpop" role="dialog" aria-modal="true" aria-labelledby="cdh"></div></div>
 <div class="toast" id="toast"><svg class="otter" viewBox="0 0 120 120"><use href="#otter"/></svg><span id="tt"></span></div>
 <div class="conf" id="conf"></div>
 
@@ -586,16 +778,24 @@ const playClips=(t,vid)=>{const V=VB[vid||VSEL[LANG]],B=V&&V.B,c=ac;if(!B||!c)re
  const pz=/[.!?。！？,，]$/,pa=/^[.!?。！？,，]/;let tm=c.currentTime+.04;const q=[];
  ps.forEach((p,i)=>{if(typeof p==='number'){tm+=p;return}const b=B[p],src=c.createBufferSource();src.buffer=b;src.connect(vout(c));src.start(tm);q.push(src);
   const n=ps[i+1];tm+=b.duration+(pz.test(p)||(typeof n==='string'&&pa.test(n))?.2:.05)});
- vq=q;spoke=true;return true};
+ q.end=tm;vq=q;spoke=true;return true};
 window.__ni={vm:()=>VM,VB,VSEL,vchain,playClips,vol:()=>VOL,q:q=>{S.qs[S.i]=q;ask()}};
-const say=t=>{if(!sound)return;if(playClips(t))return;if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){noVoice();return}
- try{const ss=speechSynthesis,go=()=>{if(!VO[LANG])pickVoice();const voice=VO[LANG],u=new SpeechSynthesisUtterance(t);u.lang=voice?voice.lang:L('en-GB','zh-CN');u.rate=L(.95,.9);u.pitch=1;if(voice)u.voice=voice;u.onstart=()=>{spoke=true};try{ss.resume()}catch(e){}ss.speak(u)};
+/* say(t, end, start): end() runs once Ollie has finished; start(ms) runs as he begins, with how long he will take */
+const sayMs=t=>LANG==='zh'?t.replace(/[\s，。！？、,.!?]/g,'').length*300+250:t.split(/\s+/).length*360+250;
+const say=(t,end,start)=>{let fired=false;const fin=()=>{if(fired)return;fired=true;if(end)end()},est=sayMs(t);
+ if(!sound){if(start)start(est);setTimeout(fin,est);return}
+ if(playClips(t)){const ms=Math.max(200,(vq.end-ac.currentTime)*1000);if(start)start(ms);setTimeout(fin,ms+80);return}
+ if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){noVoice();if(start)start(est);setTimeout(fin,est);return}
+ try{const ss=speechSynthesis,go=()=>{if(!VO[LANG])pickVoice();const voice=VO[LANG],u=new SpeechSynthesisUtterance(t);u.lang=voice?voice.lang:L('en-GB','zh-CN');u.rate=L(.95,.9);u.pitch=1;if(voice)u.voice=voice;
+   let st=false;u.onstart=()=>{spoke=true;if(!st&&start){st=true;start(est)}};u.onend=()=>setTimeout(fin,120);u.onerror=()=>setTimeout(fin,120);try{ss.resume()}catch(e){}ss.speak(u);
+   /* some viewers never fire onstart: start the words anyway, and never wait forever */
+   setTimeout(()=>{if(!st&&start){st=true;start(est)}},700);setTimeout(fin,est*2.2+1800)};
   if(ss.speaking||ss.pending){ss.cancel();setTimeout(go,80)}else go();
-  if(!spoke)setTimeout(noVoice,4500)}catch(e){noVoice()}};
+  if(!spoke)setTimeout(noVoice,4500)}catch(e){noVoice();if(start)start(est);setTimeout(fin,est)}};
 const setSnd=()=>{const b=$('#snd');b.classList.toggle('off',!sound);b.querySelector('use').setAttribute('href',sound?'#ic-sound':'#ic-mute');b.setAttribute('aria-pressed',String(sound));b.setAttribute('aria-label',sound?L('Sound is on','声音开着'):L('Sound is off','声音关了'))};
 setSnd();
 function setView(){
- outfitView();
+ outfitView();micView();
  $('#sv1').textContent=L('Voice','声音');$('#sv2').textContent=L('Tap a voice to hear it. Your pick is saved on this device.','点一个声音试听。选好的声音会保存在这台设备上。');
  document.querySelectorAll('.vlist').forEach(el=>{const lg=el.dataset.lg;el.innerHTML=VOICES[lg].map(([id,nm,en,zh])=>`<button class="vc${VSEL[lg]===id?' on':''}" data-v="${id}"${lg==='zh'?' lang="zh"':''}><span class="nm"><b>${nm}</b><small>${L(en,zh)}</small></span><span class="pl"><svg><use href="#ic-play"/></svg></span></button>`).join('');
   el.querySelectorAll('.vc').forEach(b=>b.onclick=()=>{const id=b.dataset.v;VSEL[lg]=id;pickVoice();try{localStorage.setItem('numberIsland.voice.'+lg,id)}catch(e){}
@@ -610,16 +810,17 @@ $('#snd').onclick=()=>{sound=!sound;try{localStorage.setItem('numberIsland.snd',
 
 /* ---------- views ---------- */
 let cur='home';
-const show=v=>{stopF();clearTimeout(S.at);document.body.classList.toggle('home',v==='home');document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id===v));cur=v;$('#back').style.visibility=v==='home'?'hidden':'visible';$('#ttl').textContent=v==='home'?L('Number Island','数字岛'):v==='fun'?L('Finger fun','手指乐园'):v==='set'?L('Settings','设定'):(L(...ISLES.find(i=>i.op===S.op).name)+' · '+(S.op==='tt'?'× '+(S.lvl+1):L('Level '+(S.lvl+1),'第 '+(S.lvl+1)+' 关')));window.scrollTo(0,0)};
+const show=v=>{stopF();clearTimeout(S.at);cStop();document.body.classList.toggle('home',v==='home');document.body.classList.toggle('chant',v==='chant');document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id===v));cur=v;$('#back').style.visibility=v==='home'?'hidden':'visible';$('#ttl').textContent=v==='home'?L('Number Island','数字岛'):v==='fun'?L('Finger fun','手指乐园'):v==='set'?L('Settings','设定'):v==='chant'?cTitle():(L(...ISLES.find(i=>i.op===S.op).name)+' · '+(S.op==='tt'?'× '+(S.lvl+1):L('Level '+(S.lvl+1),'第 '+(S.lvl+1)+' 关')));window.scrollTo(0,0)};
 $('#back').onclick=()=>{stopClips();try{speechSynthesis.cancel()}catch(e){}show('home');home()};
 
 const starsHTML=(n,max=3)=>Array.from({length:max},(_,i)=>`<svg style="color:${i<n?'#ffc21a':'var(--line)'}"><use href="#star"/></svg>`).join('');
 function home(){
  $('#isles').innerHTML=ISLES.map(s=>`<div class="isle${s.wide?' wide':''}"><div class="hd"><div class="sym${s.sym&&s.sym.length>1?' s2':''}" style="background:${s.col}">${s.sym||SIGN[s.op]}</div><div><h3>${L(...s.name)}</h3><small>${L(...s.sub)}</small></div></div>
  <div class="lvls">${s.lv.map((l,i)=>`<button class="lv${s.op==='tt'?' tt':''}" ${s.op==='tt'?`style="--tc:${TTC[i]}" `:''}data-op="${s.op}" data-l="${i}" aria-label="${L(...s.name)} ${L('level','第')} ${i+1}${L('','关')}, ${L(...l)}">${s.op==='tt'?`<span class="ttn">× ${i+1}</span>`:`<span>${L('Level '+(i+1),'第 '+(i+1)+' 关')}</span>${BIGS.includes(s.op)?`<small class="lvs">${L(...l)}</small>`:''}`}<span class="stars">${starsHTML((store[s.op]||[])[i]||0)}</span></button>`).join('')}</div></div>`).join('')+
- `<div class="isle fun"><div class="sym" style="background:var(--coral)"><svg style="width:36px;height:36px;color:#fff"><use href="#ic-hand"/></svg></div><div><h3>${L('Finger fun','手指乐园')}</h3><small>${L('Pick any sum and watch the hands count it','随便选一道题，看手指数给你看')}</small></div><button class="big go" id="gofun"><svg><use href="#ic-hand"/></svg>${L('Open','打开')}</button></div>`;
+ chantIsle()+`<div class="isle fun"><div class="sym" style="background:var(--coral)"><svg style="width:36px;height:36px;color:#fff"><use href="#ic-hand"/></svg></div><div><h3>${L('Finger fun','手指乐园')}</h3><small>${L('Pick any sum and watch the hands count it','随便选一道题，看手指数给你看')}</small></div><button class="big go" id="gofun"><svg><use href="#ic-hand"/></svg>${L('Open','打开')}</button></div>`;
  document.querySelectorAll('.lv').forEach(b=>b.onclick=()=>start(b.dataset.op,+b.dataset.l));
  $('#gofun').onclick=()=>{show('fun');fun()};
+ chantBind();
  statics();
 }
 function statics(){
@@ -888,18 +1089,22 @@ const OUTFITS=[
  ['party',['Party','派对'],'<path d="M60 75 L45 67 L45 83Z M60 75 L75 67 L75 83Z" fill="#d1449a"/><circle cx="60" cy="75" r="4.5" fill="#a93478"/>','<path d="M60 -10 L45 20 L75 20Z" fill="#ffd35c" stroke="#e8a90f" stroke-width="2" stroke-linejoin="round"/><circle cx="55" cy="10" r="2.6" fill="#e5484d"/><circle cx="64" cy="3" r="2.6" fill="#2f7fd1"/><circle cx="66" cy="15" r="2.6" fill="#43a047"/><circle cx="60" cy="-11" r="5" fill="#ff6a48"/>'],
  ['explorer',['Explorer','探险家'],'<path d="M30 108 C27 83 36 71 60 71 C84 71 93 83 90 108Z" fill="#6b8f3a"/><rect x="66" y="85" width="13" height="10" rx="2" fill="#56752d"/><path d="M49 71 L60 81 L71 71" stroke="#e8c7a2" stroke-width="3" fill="none"/>','<ellipse cx="60" cy="19" rx="40" ry="7" fill="#c99a52"/><path d="M38 19 C40 0 80 0 82 19Z" fill="#d9b26a"/><rect x="38" y="13" width="44" height="5" fill="#8a5a2b"/>'],
  ['winter',['Winter','冬天'],'<path d="M37 71 C48 78 72 78 83 71 L83 80 C72 87 48 87 37 80Z" fill="#e5484d"/><path d="M67 79 L72 102 L62 103 L59 81Z" fill="#e5484d"/><path d="M45 74 V82 M53 76 V85 M61 76 V85 M69 75 V83" stroke="#fff" stroke-width="3"/>','<path d="M33 25 C33 0 87 0 87 25Z" fill="#2f7fd1"/><rect x="31" y="20" width="58" height="9" rx="4.5" fill="#1f5fa8"/><circle cx="60" cy="0" r="7" fill="#fff"/>'],
- ['king',['King','国王'],'<path d="M30 108 C27 83 36 71 60 71 C84 71 93 83 90 108Z" fill="#8e4ec6"/><path d="M60 71 V108" stroke="#ffd35c" stroke-width="4"/><circle cx="60" cy="84" r="2.8" fill="#ffd35c"/><circle cx="60" cy="96" r="2.8" fill="#ffd35c"/>','<path d="M40 22 V3 L50 13 L60 -2 L70 13 L80 3 V22Z" fill="#ffd35c" stroke="#e8a90f" stroke-width="2" stroke-linejoin="round"/><circle cx="60" cy="15" r="3.2" fill="#e5484d"/>']];
-let OUT='plain';try{const o=localStorage.getItem('numberIsland.otter');if(OUTFITS.some(f=>f[0]===o))OUT=o}catch(e){}
-const outfit=id=>{const f=OUTFITS.find(f=>f[0]===id)||OUTFITS[0];OUT=f[0];$('#ot-c').innerHTML=f[2];$('#ot-h').innerHTML=f[3];try{localStorage.setItem('numberIsland.otter',OUT)}catch(e){}};
+ ['king',['King','国王'],'<path d="M30 108 C27 83 36 71 60 71 C84 71 93 83 90 108Z" fill="#8e4ec6"/><path d="M60 71 V108" stroke="#ffd35c" stroke-width="4"/><circle cx="60" cy="84" r="2.8" fill="#ffd35c"/><circle cx="60" cy="96" r="2.8" fill="#ffd35c"/>','<path d="M40 22 V3 L50 13 L60 -2 L70 13 L80 3 V22Z" fill="#ffd35c" stroke="#e8a90f" stroke-width="2" stroke-linejoin="round"/><circle cx="60" cy="15" r="3.2" fill="#e5484d"/>'],
+ /* the drummer: earned by saying all 45 lines of the times-table chant */
+ ['drum',['Drummer','小鼓手'],'<path d="M37 72 L60 86 L83 72" stroke="#2f7fd1" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="41" y="84" width="38" height="21" rx="3" fill="#e5484d"/><path d="M41 89 L50.5 104 L60 89 L69.5 104 L79 89" stroke="#ffd35c" stroke-width="2.6" fill="none" stroke-linejoin="round"/><ellipse cx="60" cy="105" rx="19" ry="4.5" fill="#b83236"/><ellipse cx="60" cy="84" rx="19" ry="5.5" fill="#fff6dc" stroke="#b83236" stroke-width="2"/>','<path d="M29 31 C36 12 84 12 91 31" stroke="#e5484d" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M60 1.5l3.6 7.3 8 1.1-5.8 5.6 1.4 8-7.2-3.8-7.2 3.8 1.4-8-5.8-5.6 8-1.1z" fill="#ffd35c" stroke="#e8a90f" stroke-width="1.6" stroke-linejoin="round"/><path d="M33 66 L52 80 M87 66 L68 80" stroke="#c99a52" stroke-width="3.4" stroke-linecap="round"/><circle cx="52" cy="80" r="3.2" fill="#fff6dc"/><circle cx="68" cy="80" r="3.2" fill="#fff6dc"/>',1]];
+/* a locked outfit (5th field) shows in Settings with a lock until it is earned */
+const fitOK=f=>!!f&&(!f[4]||!!store.drum);
+let OUT='plain';try{const o=localStorage.getItem('numberIsland.otter');if(fitOK(OUTFITS.find(f=>f[0]===o)))OUT=o}catch(e){}
+const outfit=id=>{let f=OUTFITS.find(f=>f[0]===id);if(!fitOK(f))f=OUTFITS[0];OUT=f[0];$('#ot-c').innerHTML=f[2];$('#ot-h').innerHTML=f[3];try{localStorage.setItem('numberIsland.otter',OUT)}catch(e){}};
 const ottPrev=f=>`<svg viewBox="0 0 120 120"><use href="#ot1"/>${f[2]}<use href="#ot2"/><use href="#ot3"/>${f[3]}</svg>`;
 function outfitView(){
  $('#so1').textContent=L("Ollie's outfit",'Ollie 的衣服');
- $('#olist').innerHTML=OUTFITS.map(f=>`<button class="oc${f[0]===OUT?' on':''}" data-o="${f[0]}">${ottPrev(f)}${L(...f[1])}</button>`).join('');
- document.querySelectorAll('.oc').forEach(b=>b.onclick=()=>{outfit(b.dataset.o);document.querySelectorAll('.oc').forEach(x=>x.classList.toggle('on',x===b));unlock();yay()});
+ $('#olist').innerHTML=OUTFITS.map(f=>{const lk=!fitOK(f);return `<button class="oc${f[0]===OUT?' on':''}${lk?' lk':''}" data-o="${f[0]}"${lk?` aria-label="${L(...f[1])}: ${L('locked','还没解锁')}"`:''}>${ottPrev(f)}${L(...f[1])}${lk?`<small><svg><use href="#ic-lock"/></svg>${L('Say all 45 chant lines','念完 45 句口诀')}</small>`:''}</button>`}).join('');
+ document.querySelectorAll('.oc').forEach(b=>b.onclick=()=>{if(b.classList.contains('lk')){toast(L('Say all 45 lines in the Times chant to get this outfit.','把 45 句乘法口诀都念对，就能拿到这件衣服。'),1,3500);return}outfit(b.dataset.o);document.querySelectorAll('.oc').forEach(x=>x.classList.toggle('on',x===b));unlock();yay()});
 }
 outfit(OUT);
 /* tap Ollie on the map to try the next outfit */
-document.querySelector('.hero .otter').onclick=()=>{const i=OUTFITS.findIndex(f=>f[0]===OUT);outfit(OUTFITS[(i+1)%OUTFITS.length][0]);unlock();tone(660,.12);tone(880,.15,.08)};
+document.querySelector('.hero .otter').onclick=()=>{const ok=OUTFITS.filter(fitOK),i=ok.findIndex(f=>f[0]===OUT);outfit(ok[(i+1)%ok.length][0]);unlock();tone(660,.12);tone(880,.15,.08)};
 /* ---------- big numbers, big times, times tables ---------- */
 const BIGS=['big','bigx','tt'];
 const TTC=['#e5484d','#f08c2e','#d9a90f','#43a047','#159a8c','#2f7fd1','#5b5bd6','#8e4ec6','#d1449a','#8a6a4a'];
@@ -1435,6 +1640,260 @@ function fun(){
 }
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const s=b.dataset.s,k=s[0],d=+s.slice(1);FF[k]=Math.max(k==='b'?1:0,Math.min(20,FF[k]+d));fun()});
 $('#fplay').onclick=()=>{if(!$('#fwarn').textContent){const q={op:FF.op,a:FF.a,b:FF.b};runFingers($('#fstage'),q,null);$('#fstage').scrollIntoView({behavior:'smooth',block:'nearest'})}};
+
+/* ---------- 乘法口诀 · 唱一唱: chant the times tables to a drum, and the browser listens ----------
+   45 lines, 1 1 1 to 9 9 81. The screen shows each line as digits only (2 3 6); the child says it aloud,
+   as the Chinese chant (二三得六) or in English (2 times 3 is 6).
+   Flow: chant along with Ollie, then each line on your own: two drum beats, then the microphone opens.
+   Wrong once: "so close, say it again" with the wrong number in orange. Wrong twice: Ollie says it, the child repeats it, and it goes to review.
+   Not heard is never wrong. Audio is never recorded or saved: the browser's own speech service (Google in Chrome, Apple in Safari)
+   turns it into text, and only when a parent has switched the microphone on in Settings. Without it the child taps the answer. */
+const CN='〇一二三四五六七八九';
+/* the chant's way of saying a product: 6 六, 10 一十, 12 十二, 25 二十五 */
+const cnNum=n=>n<10?CN[n]:n===10?'一十':(n>=20?CN[Math.floor(n/10)]:'')+'十'+(n%10?CN[n%10]:'');
+const CLINES=[];for(let b=1;b<=9;b++)for(let a=1;a<=b;a++)CLINES.push({a,b,p:a*b,k:a+'x'+b});
+const CLV=[[1,3],[4,5],[6,7],[8,9],[1,9]];
+const cLines=l=>CLINES.filter(x=>x.b>=CLV[l][0]&&x.b<=CLV[l][1]);
+const cLvName=l=>L(`${CLV[l][0]} to ${CLV[l][1]}`,`${CLV[l][0]}～${CLV[l][1]}`);
+const cTitle=()=>L('Times chant','乘法口诀')+' · '+cLvName(C.lvl);
+/* what Ollie says, and what the screen shows */
+const cText=x=>L(`${x.a} times ${x.b} is ${x.p}`,CN[x.a]+CN[x.b]+(x.p<10?'得'+CN[x.p]:cnNum(x.p)));
+const cHead=x=>L(`${x.a} times ${x.b}`,CN[x.a]+CN[x.b]);
+const cDig=x=>`${x.a} ${x.b} ${x.p}`;
+
+/* ---------- checking what was heard: lenient, and mostly about the answer ---------- */
+const ZD={'〇':0,'零':0,'一':1,'幺':1,'二':2,'两':2,'俩':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+const zhNorm=t=>t.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/乘以|乘|[×xX*]/g,'').replace(/等于|[的地德得是=]/g,'得').replace(/[^0-9〇零一幺二两俩三四五六七八九十得]/g,'');
+const zhNum=t=>{t=t.replace(/^得+/,'');if(!t)return NaN;if(/^\d+$/.test(t))return +t;t=t.replace(/\d/g,d=>CN[d]);
+ const m=t.match(/^([〇零一幺二两俩三四五六七八九])?(十)?([〇零一幺二两俩三四五六七八九])?$/);if(!m||(!m[2]&&(!m[1]||m[3])))return NaN;
+ return m[2]?(m[1]?ZD[m[1]]:1)*10+(m[3]?ZD[m[3]]:0):ZD[m[1]]};
+function zhHeard(t,x){const s=zhNorm(t);if(!s)return {none:1};const A=CN[x.a],B=CN[x.b],c=[];
+ const j=s.lastIndexOf('得');if(j>=0)c.push(s.slice(j+1));
+ /* the start may be heard as 二三, 23, 二3 ...; or only the second number was caught */
+ for(const h of [A+B,''+x.a+x.b,A+x.b,x.a+B,B,''+x.b])if(s.startsWith(h))c.push(s.slice(h.length));
+ c.push(s);let first=NaN;
+ for(const u of c){const n=zhNum(u);if(n===x.p)return {ok:1,n};if(isNaN(first)&&!isNaN(n))first=n}
+ return isNaN(first)?{none:1}:{n:first}}
+const EW={zero:0,one:1,won:1,two:2,to:2,too:2,three:3,tree:3,free:3,four:4,for:4,fore:4,five:5,six:6,sex:6,seven:7,eight:8,ate:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19};
+const ETN={twenty:20,thirty:30,forty:40,fourty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+const enNums=t=>{const w=t.toLowerCase().replace(/(\d)([a-z])/g,'$1 $2').replace(/([a-z])(\d)/g,'$1 $2').split(/[^a-z0-9]+/).filter(Boolean),o=[];
+ for(let i=0;i<w.length;i++){const u=w[i];if(/^\d+$/.test(u)){o.push(+u);continue}
+  if(u in ETN){const v=w[i+1];if(v&&EW[v]>0&&EW[v]<10&&!['to','too','for','fore','won','ate'].includes(v)){o.push(ETN[u]+EW[v]);i++}else o.push(ETN[u]);continue}
+  if(u in EW)o.push(EW[u])}
+ return o};
+function enHeard(t,x){const n=enNums(t);if(!n.length)return {none:1};
+ /* only "2 times 3" so far: not finished, so not wrong */
+ if(n.length===2&&n[0]===x.a&&n[1]===x.b&&!/\b(is|equals?)\b|=/.test(t.toLowerCase()))return {none:1};
+ const l=n[n.length-1],ls=String(l),bs=String(x.b);if(l===x.p)return {ok:1,n:l};
+ /* "3 is 6" heard as "36" */
+ if(ls.length>bs.length&&ls.startsWith(bs)&&+ls.slice(bs.length)===x.p)return {ok:1,n:x.p};
+ return {n:l}}
+const cHeard=(t,x)=>LANG==='zh'?zhHeard(t,x):enHeard(t,x);
+/* several guesses from the recognizer: any right one is right */
+function cJudge(alts,x){let r={none:1};for(const t of alts){const h=cHeard(t||'',x);if(h.ok)return h;if(r.none&&!h.none)r=h}return r}
+/* while the child talks: which of the three numbers were heard so far */
+function cSoFar(t,x){const f=[0,0,0];if(LANG==='zh'){const s=zhNorm(t).replace(/\d/g,d=>CN[d]),A=CN[x.a],B=CN[x.b];const i=s.indexOf(A);if(i>=0){f[0]=1;if(s.indexOf(B,i+1)>=0)f[1]=1}else if(s.indexOf(B)>=0)f[1]=1}
+ else{const n=enNums(t),i=n.indexOf(x.a);if(i>=0){f[0]=1;if(n.indexOf(x.b,i+1)>=0)f[1]=1}else if(n.includes(x.b))f[1]=1}
+ if(cHeard(t,x).ok)f[2]=1;return f}
+
+/* ---------- the microphone ---------- */
+const SRx=window.SpeechRecognition||window.webkitSpeechRecognition;
+const srOK=()=>!!SRx&&window.isSecureContext!==false;
+let MIC=false;try{MIC=localStorage.getItem('numberIsland.mic')==='1'}catch(e){}
+/* iPad and iPhone: one tap on the microphone for each line. Elsewhere it opens by itself */
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const handsFree=()=>!IOS;
+let REC=null;
+function cHear(x,on,done){
+ let r;try{r=new SRx()}catch(e){done({fail:'start'});return}
+ REC=r;r.lang=L('en-US','zh-CN');r.interimResults=true;r.continuous=false;r.maxAlternatives=5;
+ let last='',over=false,err='',t=0;
+ const end=res=>{if(over)return;over=true;clearTimeout(t);if(REC===r)REC=null;try{r.abort()}catch(e){}done(res)};
+ r.onresult=e=>{let pre='';for(let i=0;i<e.results.length-1;i++)pre+=e.results[i][0].transcript;const R=e.results[e.results.length-1];last=pre+R[0].transcript;if(on)on(last);
+  if(R.isFinal){const alts=[];for(let k=0;k<R.length;k++)alts.push(pre+R[k].transcript);end(cJudge(alts,x))}};
+ r.onerror=e=>{err=e.error||''};
+ r.onend=()=>{if(['not-allowed','service-not-allowed','audio-capture','network','language-not-supported'].includes(err))end({fail:err});else end(last?cJudge([last],x):{none:1})};
+ /* never listen for more than 8 seconds */
+ t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(()=>end(last?cJudge([last],x):{none:1}),1500)},8000);
+ try{r.start()}catch(e){end({fail:'start'})}}
+
+/* ---------- drum ---------- */
+function drum(t=0,v=.5,big){if(!sound)return;const c=getAC();if(!c)return;try{if(c.state==='suspended')c.resume();const n=c.currentTime+t,o=c.createOscillator(),g=c.createGain();
+ o.type='sine';o.frequency.setValueAtTime(big?150:185,n);o.frequency.exponentialRampToValueAtTime(52,n+.28);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+.34);o.connect(g).connect(c.destination);o.start(n);o.stop(n+.36);
+ const len=Math.floor(c.sampleRate*.05),b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+ const s=c.createBufferSource(),f=c.createBiquadFilter(),h=c.createGain();f.type='bandpass';f.frequency.value=1700;h.gain.value=v*.25;s.buffer=b;s.connect(f).connect(h).connect(c.destination);s.start(n)}catch(e){}}
+const roll=()=>{for(let i=0;i<7;i++)drum(i*.055,.16+i*.03);drum(.42,.6,1)};
+
+/* ---------- state ---------- */
+const C={lvl:0,along:false,lines:[],i:0,first:0,streak:0,best:0,tries:0,nh:0,model:false,miss:[],tap:false,hid:false,st:'',g:0,tm:[]};
+let CSEL=null;
+const cLater=(f,ms)=>{const g=C.g;C.tm.push(setTimeout(()=>{if(g===C.g)f()},ms))};
+/* stop everything that is waiting: timers, the listener, Ollie */
+function cStop(){C.g++;C.tm.forEach(clearTimeout);C.tm=[];if(REC){const r=REC;REC=null;try{r.abort()}catch(e){}}}
+function cHush(){cStop();stopClips();try{speechSynthesis.cancel()}catch(e){}}
+const cSay=(t,end,start)=>{const g=C.g;say(t,()=>{if(g===C.g&&end)end()},ms=>{if(g===C.g&&start)start(ms)})};
+const useMic=()=>MIC&&srOK()&&!C.tap;
+
+/* ---------- drawing ---------- */
+const cBox=()=>[...document.querySelectorAll('#clline .cb')];
+function cBoxes(x,how){const show=how!=='hide';
+ $('#clline').innerHTML=[x.a,x.b,x.p].map((n,i)=>`<span class="cb${i===2?' cba':''}${i===2&&!show?' q':''}">${i===2&&!show?'?':n}</span>`).join('');
+ $('#clline').setAttribute('aria-label',cDig(x))}
+const cSet=(i,k,t)=>{const b=cBox()[i];if(!b)return;b.className='cb'+(i===2?' cba':'')+(k?' '+k:'');if(t!=null)b.textContent=t};
+/* the head boxes keep Ollie's colour on Level 1, where he says them */
+const cBase=x=>{cBoxes(x,C.hid?'hide':'show');if(C.lvl===0&&!C.along){cSet(0,'oll');cSet(1,'oll')}};
+function cKara(x,idx,ms,beat){const st=Math.max(220,ms/idx.length);idx.forEach((k,j)=>cLater(()=>{if(j)cSet(idx[j-1],'oll');cSet(k,'now',k===2?x.p:null);if(beat)drum(0,.22)},j*st));cLater(()=>cSet(idx[idx.length-1],'oll'),idx.length*st)}
+const UI_IDS=['clagain','clturn','clhear','clskip','cltap'];
+function cUI(o){C.st=o.st;$('#chant').dataset.st=o.st;
+ const set=(id,t)=>{const e=$(id);e.hidden=!t;if(t)e.innerHTML=t};
+ set('#clcue',o.cue);set('#clbub',o.bub);set('#clhl',o.hl);set('#clsub',o.sub);set('#clfoot',o.foot);
+ $('#clsteps').hidden=!o.steps;if(o.steps){const p=[L('Try 1: say it again','第 1 次：再说一次'),L('Try 2: say it with Ollie','第 2 次：跟 Ollie 说'),L('Into review','放进复习')];$('#clsteps').innerHTML=p.map((t,i)=>`<span class="${i===o.steps-1?'on':''}">${t}</span>`).join('<svg aria-hidden="true"><use href="#ic-next"/></svg>')}
+ $('#clbeat').hidden=!o.beat;
+ const m=$('#clmicw');m.hidden=!o.mic;if(o.mic){m.className='cl-mic '+o.mic;$('#clmt').textContent=o.mt||'';$('#clms').textContent=o.ms||'';$('#clmic').setAttribute('aria-label',o.mic==='listen'?L('Stop listening','停止'):L('Start listening','开始念'))}
+ $('#cltaps').hidden=!o.taps;
+ UI_IDS.forEach(id=>{const b=$('#'+id);b.hidden=!(o.tools||[]).includes(id);b.classList.remove('nudge')});
+ if(o.nudge)$('#cltap').classList.add('nudge')}
+function cBeatDots(n){const d=document.querySelectorAll('#clbeat i');d.forEach((e,i)=>e.classList.toggle('on',i<n));$('#clgo1').classList.toggle('on',n>2)}
+function cLadder(){const by=[];C.lines.forEach(x=>{(by[x.b]=by[x.b]||[]).push(x)});const miss=new Set(C.miss.map(m=>m.x.k));
+ $('#clrows').innerHTML=by.filter(Boolean).map(r=>`<div class="clr">${r.map(x=>{const j=C.lines.indexOf(x),k=j<C.i?(miss.has(x.k)?'mis':'dn'):j===C.i?'cur':'';
+  return `<span class="clc ${k}">${j>C.i&&C.hid?`${x.a} ${x.b} ?`:cDig(x)}</span>`}).join('')}</div>`).join('');
+ const n=C.lines.length,d=Math.min(C.i+1,n),pc=Math.round(Math.min(C.i,n)/n*100)+'%';
+ ['#clbar','#clbar2'].forEach(id=>$(id).style.width=pc);['#clcnt','#clcnt2'].forEach(id=>$(id).textContent=`${d} / ${n}`);
+ const cur=$('#clrows .cur'),rw=$('#clrows');if(cur&&rw){const a=cur.getBoundingClientRect(),b=rw.getBoundingClientRect();
+  if(rw.scrollWidth>rw.clientWidth+2)rw.scrollLeft+=a.left-b.left-(b.width-a.width)/2;else rw.scrollTop+=a.top-b.top-(b.height-a.height)/2}}
+function cStreak(){const e=$('#clstk');e.textContent=L(`Streak ${C.streak}`,`连对 ${C.streak} 句`);e.classList.toggle('on',!C.along&&C.streak>=2)}
+
+/* ---------- the round ---------- */
+function cStart(l,along){
+ show('chant');C.lvl=l;C.along=along;C.lines=cLines(l);C.i=0;C.first=0;C.streak=0;C.best=0;C.miss=[];C.tap=!(MIC&&srOK());C.hid=l===4;CSEL=l;
+ if(!store.chantSeen){store.chantSeen=1;save()}
+ $('#ttl').textContent=cTitle();$('#cladh').textContent=L('Chant ladder','口诀阶梯');
+ $('#clagaint').textContent=L('Say it again','再说一次');$('#clturnt').textContent=L('My turn!','轮到我了！');$('#clheart').textContent=L('Hear Ollie say it','听 Ollie 念一遍');
+ $('#clskipt').textContent=L('My turn','轮到我念');$('#cltapt').textContent=L('No mic? Tap the answer','不能用麦克风？点选答案');
+ $('#clgo1').textContent=L('Say it!','说！');
+ cStreak();if(along)cAlong();else cLine()}
+/* chant along: Ollie chants every line on the drum, the numbers light up, nothing is checked */
+function cAlong(){cHush();const x=C.lines[C.i];cLadder();
+ if(!x){cBoxes(C.lines[C.lines.length-1],'show');cBox().forEach((b,i)=>cSet(i,'ok'));
+  cUI({st:'alongdone',cue:L('Well chanted! Now say each line on your own.','念完了！现在轮到你自己念。'),tools:['clturn','clhear']});$('#clheart').textContent=L('Chant along again','再跟着念一遍');return}
+ cBoxes(x,'show');cUI({st:'along',cue:L('Chant along with Ollie','跟着 Ollie 一起念'),tools:['clskip']});
+ cSay(cText(x),()=>cLater(()=>{C.i++;cAlong()},500),ms=>cKara(x,[0,1,2],ms,true))}
+function cLine(){cHush();C.tries=0;C.nh=0;C.model=false;const x=C.lines[C.i];cLadder();if(!x){cEnd();return}
+ cBase(x);
+ if(C.tap){cTapAsk();return}
+ if(C.lvl===0){cUI({st:'ollie',cue:L('Ollie says the start. You say the answer.','Ollie 念前面，你念后面的答案。'),mic:'idle',mt:L('Get ready…','准备…'),tools:['cltap']});
+  cSay(cHead(x),()=>cLater(()=>cBeats(cOpen),150),ms=>cKara(x,[0,1],ms))}
+ else cBeats(cOpen)}
+/* two drum beats, then "Say it!" */
+function cBeats(then){const x=C.lines[C.i];C.st='beat';
+ cUI({st:'beat',beat:1,cue:C.lvl===0&&!C.model?L('Boom, boom. You say the answer.','咚、咚，轮到你念答案'):L('Boom, boom. Your turn.','咚、咚，轮到你念这一句'),mic:'idle',mt:L('Get ready…','准备…'),tools:C.tap?[]:['cltap']});
+ cBeatDots(0);cLater(()=>{cBeatDots(1);drum(0,.6)},250);cLater(()=>{cBeatDots(2);drum(0,.6)},800);cLater(()=>{cBeatDots(3);then()},1350)}
+function cOpen(){if(C.tap){cTapAsk();return}
+ if(handsFree())cListen();
+ else cUI({st:'ready',beat:1,cue:L('Your turn','轮到你了'),mic:'ready',mt:L('Tap the mic','点一下话筒'),ms:L('then say it','然后念出来'),tools:['clhear','cltap']})}
+function cListen(){cStop();const x=C.lines[C.i],g=C.g;
+ cBase(x);
+ cUI({st:'listen',beat:1,cue:C.model?L('Now you say it.','现在你说一遍。'):C.lvl===0?L('Say the answer','念出答案'):L('Say the whole line','念出这一句'),sub:L('Numbers turn green when I hear them','听到的数会变绿'),mic:'listen',mt:L("I'm listening…",'我在听…'),ms:L('Say it in your normal voice','用平常的声音念'),tools:['clhear','cltap']});
+ cHear(x,t=>{if(g!==C.g)return;cSoFar(t,x).forEach((f,i)=>{if(f)cSet(i,'ok',i===2?x.p:null)})},
+  r=>{if(g!==C.g)return;if(r.fail)cMicFail(r.fail);else if(r.none)cNoHear();else if(r.ok)cRight();else cWrong(r.n)})}
+function cRight(){cHush();const x=C.lines[C.i];cBoxes(x,'show');[0,1,2].forEach(i=>cSet(i,'ok'));$('#clline').classList.remove('done');void $('#clline').offsetWidth;$('#clline').classList.add('done');roll();
+ const clean=C.tries===0&&!C.model;if(clean){C.first++;C.streak++;C.best=Math.max(C.best,C.streak)}else C.streak=0;cStreak();
+ /* every line said right counts toward the 45 for the Drummer outfit */
+ const done=new Set(store.chantDone||[]);done.add(x.k);store.chantDone=[...done];save();
+ const praise=C.model||C.tries?L('Yes! Well done.','对了！真棒。'):C.streak>0&&C.streak%3===0?pick(L(['Great chanting!','Super!','You are on a roll!'],['念得真好！','太棒了！','越念越好！'])):'';
+ cUI({st:'ok',cue:L('Right!','对了！'),mic:'idle',mt:''});
+ const next=()=>cLater(()=>{C.i++;cLine()},500);
+ if(praise)cLater(()=>cSay(praise,next),500);else cLater(()=>{C.i++;cLine()},1000)}
+/* remember a missed line and what was heard, for the review at the end */
+function cMiss(x,n,how){let m=C.miss.find(m=>m.x.k===x.k);if(!m){m={x};C.miss.push(m)}m.n=n;m.how=how}
+function cShowHeard(x,n){cBoxes(x,'show');cSet(0,C.lvl===0?'oll':'ok');cSet(1,C.lvl===0?'oll':'ok');cSet(2,n==null?'bad q':n===x.p?'ok':'bad',n==null?'?':n)}
+function cWrong(n){cHush();const x=C.lines[C.i];C.tries++;C.streak=0;cStreak();oops();cMiss(x,n,'say');
+ if(C.model){cShowHeard(x,n);cUI({st:'ok',bub:L("Good try. We'll practise it at the end.",'没关系，最后再练一次。'),mic:'idle'});cSay(L("Good try. We'll practise it at the end.",'没关系，最后再练一次。'),()=>cLater(()=>{C.i++;cLine()},400));return}
+ if(C.tries===1){cShowHeard(x,n);
+  const t=L('So close! Say it again.','差一点！再说一次。');
+  cUI({st:'retry',steps:1,bub:`${t}<small>${L('Think again about the orange number.','橙色的数再想想。')}</small>`,hl:L('I heard:','我听到的是：'),sub:C.lvl===0?L('Ollie said the blue-green numbers. The orange one needs another think.','蓝绿色的数 Ollie 念过了，橙色的数再想想。'):L('Green numbers were right. Think again about the orange one.','绿色的数念对了，橙色的数再想想。'),tools:['clagain','clhear'],foot:L(`If it is still not right, Ollie says ${cDig(x)} and you say it after him.`,`第 2 次还不对：Ollie 念一遍 ${cDig(x)}，你跟着说一遍。`)});
+  cSay(t,()=>{if(handsFree())cLater(()=>cBeats(cListen),700)})}
+ else cModel()}
+/* second miss: Ollie says the whole line, the child says it after him once, then the game moves on */
+function cModel(){cHush();C.model=true;const x=C.lines[C.i];cBoxes(x,'show');
+ cUI({st:'model',steps:2,bub:L('Say it with me.','跟我说。'),mic:'idle',mt:''});
+ cSay(L('Say it with me.','跟我说。'),()=>cSay(cText(x),()=>cLater(()=>cBeats(cOpen),250),ms=>cKara(x,[0,1,2],ms)))}
+/* nothing heard is never a mistake: ask again */
+function cNoHear(){cHush();C.nh++;const x=C.lines[C.i];cBase(x);
+ if(C.model){C.i++;cLine();return}
+ const t=L("I didn't hear you yet. Say it again.",'我还没听到哦，再说一次。'),auto=handsFree()&&C.nh<3;
+ cUI({st:'nohear',bub:t,mic:auto?'idle':'ready',mt:auto?'':L('Tap the mic','点一下话筒'),ms:auto?'':L('then say it','然后念出来'),tools:['clhear','cltap'],nudge:C.nh>=2});
+ cSay(t,()=>{if(auto)cLater(()=>cBeats(cListen),300)})}
+function cMicFail(why){C.tap=true;toast(why==='network'?L('No internet for listening. Tap the answers for now.','没有网络，听不了。先点选答案。'):L('The microphone is not on. Tap the answers for now.','麦克风没有打开，先点选答案。'),1,3800);cTapAsk()}
+/* tap mode: pick the missing answer from three */
+function cTapAsk(){cHush();const x=C.lines[C.i];cBoxes(x,'hide');if(C.lvl===0){cSet(0,'oll');cSet(1,'oll')}
+ const o=new Set();shuf([(x.a+1)*x.b,(x.a-1)*x.b,x.a*(x.b+1),x.a*(x.b-1),x.p+1,x.p-1,x.p+10]).forEach(n=>{if(n>0&&n!==x.p&&n<=90&&o.size<2)o.add(n)});
+ $('#cltaps').innerHTML=shuf([x.p,...o]).map(n=>`<button data-n="${n}">${n}</button>`).join('');
+ $('#cltaps').querySelectorAll('button').forEach(b=>b.onclick=()=>cTapPick(b,+b.dataset.n));
+ cUI({st:'tap',cue:L('Tap the answer, then say the line out loud.','点出答案，再大声念一遍。'),taps:1,tools:['clhear']})}
+function cTapPick(b,n){if(C.st!=='tap')return;const x=C.lines[C.i];
+ if(n===x.p){b.classList.add('yes');cRight();return}
+ C.tries++;C.streak=0;cStreak();oops();b.classList.add('no');b.disabled=true;cMiss(x,n,'tap');cShowHeard(x,n);
+ if(C.tries===1){const t=L('So close! Think again.','差一点！再想想。');$('#clbub').hidden=false;$('#clbub').textContent=t;say(t);return}
+ C.st='tapmodel';C.model=true;$('#cltaps').querySelectorAll('button').forEach(e=>{if(+e.dataset.n===x.p)e.classList.add('glow')});
+ $('#clbub').textContent=L('Say it with me.','跟我说。');cBoxes(x,'show');
+ cSay(cText(x),()=>cLater(()=>{C.i++;cLine()},1200),ms=>cKara(x,[0,1,2],ms))}
+
+/* ---------- end of the round: stars, then the missed lines once more ---------- */
+function cEnd(){cHush();const n=C.lines.length,r=C.first/n,st=r>=.9?3:r>=.6?2:1;
+ const a=store.chant||[0,0,0,0,0];a[C.lvl]=Math.max(a[C.lvl]||0,st);store.chant=a;
+ const won=!store.drum&&(store.chantDone||[]).length>=45;if(won)store.drum=1;save();
+ const drumF=OUTFITS.find(f=>f[0]==='drum');
+ $('#cdpop').innerHTML=`${ottr()}<h2 id="cdh">${st===3?L('Amazing chanting!','太厉害了！'):L('Great chanting!','念得真棒！')}</h2><div class="stars">${starsHTML(st)}</div>
+ <p class="cst">${L(`${C.first} of ${n} right first time · best streak ${C.best}`,`一次念对 ${C.first} 句，共 ${n} 句 · 最长连对 ${C.best} 句`)}</p>
+ ${won?`<div class="cl-new">${ottPrev(drumF)}<span>${L('All 45 lines! New outfit for Ollie: Drummer.','45 句都念对了！Ollie 有新衣服了：小鼓手。')}</span><button class="rvb" id="cdwear">${L('Put it on','穿上')}</button></div>`:''}
+ ${C.miss.length?`<div class="cl-rv"><h3>${C.miss.length>1?L('Practise these lines again','再练一次这几句'):L('Practise this line again','再练一次这一句')}</h3>${C.miss.map(m=>`<div class="rvi" data-k="${m.x.k}"><span class="rl">${cDig(m.x)}</span><small>${m.n==null?L('Not heard clearly','刚才没听清楚'):m.how==='tap'?L(`You picked ${m.n}`,`刚才选了 ${m.n}`):L(`You said ${m.x.a} ${m.x.b} ${m.n}`,`刚才念成了 ${m.x.a} ${m.x.b} ${m.n}`)}</small><button class="rvb${useMic()?'':' alt'}" data-k="${m.x.k}"><svg><use href="#${useMic()?'ic-mic':'ic-sound'}"/></svg>${useMic()?L('Say it','念一遍'):L('Hear it','听一遍')}</button></div>`).join('')}</div>`:''}
+ <div class="ctrl"><button class="sm" id="cdmap">${L('Islands','回到岛屿')}</button><button class="big" id="cdagain"><svg><use href="#ic-again"/></svg>${L('Play again','再玩一次')}</button>${C.lvl<4?`<button class="big alt" id="cdnext">${L('Next: ','下一关：')}${cLvName(C.lvl+1)}</button>`:''}</div>`;
+ $('#cdone').classList.add('on');confetti(st===3?80:50);yay();cLater(()=>say($('#cdh').textContent),400);
+ $('#cdmap').onclick=()=>{$('#cdone').classList.remove('on');show('home');home()};
+ $('#cdagain').onclick=()=>{$('#cdone').classList.remove('on');cStart(C.lvl,false)};
+ if($('#cdnext'))$('#cdnext').onclick=()=>{$('#cdone').classList.remove('on');cStart(C.lvl+1,true)};
+ if($('#cdwear'))$('#cdwear').onclick=e=>{outfit('drum');e.currentTarget.disabled=true;e.currentTarget.textContent=L('Wearing it!','穿上了！');yay();confetti(30)};
+ $('#cdpop').querySelectorAll('.rvb[data-k]').forEach(b=>b.onclick=()=>cReview(b))}
+/* review one missed line: Ollie says it, two beats, then the child says it once */
+function cReview(b){const x=CLINES.find(l=>l.k===b.dataset.k),row=b.closest('.rvi');cHush();document.querySelectorAll('#cdpop .rvb').forEach(e=>e.disabled=true);
+ const free=()=>document.querySelectorAll('#cdpop .rvb').forEach(e=>e.disabled=false);
+ cSay(cText(x),()=>{if(!useMic()){free();return}
+  cLater(()=>drum(0,.6),200);cLater(()=>drum(0,.6),750);cLater(()=>{const g=C.g;row.querySelector('small').textContent=L("I'm listening…",'我在听…');
+   cHear(x,null,r=>{if(g!==C.g)return;free();const s=row.querySelector('small');
+    if(r.fail){C.tap=true;s.textContent=L('The microphone is not on.','麦克风没有打开。');return}
+    if(r.ok){row.classList.add('ok');s.textContent=L('Right! Well done.','念对了！');b.remove();roll();const d=new Set(store.chantDone||[]);d.add(x.k);store.chantDone=[...d];save()}
+    else s.textContent=r.none?L("I didn't hear you. Try again.",'没听到，再试一次。'):L(`I heard ${x.a} ${x.b} ${r.n}. Try again.`,`我听到 ${x.a} ${x.b} ${r.n}，再试一次。`)})},1300)})}
+
+/* ---------- buttons ---------- */
+$('#clmic').onclick=()=>{unlock();if(C.st==='listen'){if(REC)try{REC.stop()}catch(e){}return}if(['ready','nohear','retry','beat'].includes(C.st)&&useMic()){drum(0,.5);cListen()}};
+$('#clagain').onclick=()=>{unlock();if(!useMic()){cTapAsk();return}if(handsFree())cBeats(cListen);else{drum(0,.5);cListen()}};
+$('#clhear').onclick=()=>{unlock();const x=C.lines[C.i];
+ if(C.st==='alongdone'){C.i=0;cAlong();return}if(!x)return;const back=C.st==='tap'?cTapAsk:()=>cBeats(cOpen);cHush();
+ if(C.st!=='tap'){cBoxes(x,'show');cUI({st:'hear',cue:L('Listen to Ollie','听 Ollie 念'),mic:'idle',mt:''})}
+ cSay(cText(x),()=>cLater(back,300),ms=>cKara(x,[0,1,2],ms))};
+$('#clturn').onclick=()=>{unlock();C.along=false;C.i=0;cLine()};
+$('#clskip').onclick=()=>{unlock();C.along=false;C.i=0;cLine()};
+$('#cltap').onclick=()=>{unlock();C.tap=true;cTapAsk()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&REC)cHush()});
+
+/* ---------- the island on the map, and the parent switch ---------- */
+function chantIsle(){const sts=store.chant||[],nx=sts.findIndex(v=>!v);if(CSEL==null)CSEL=nx<0?0:nx;
+ const note=!MIC?`${L('Microphone off: tap the answers.','麦克风关着，先点选答案。')} <button id="cmset">${L('Parents: Settings','家长：去设定')}</button>`:!srOK()?(window.isSecureContext===false?L('The microphone needs the https link. Tap the answers here.','麦克风要用 https 链接。这里先点选答案。'):L("This browser can't listen. Tap the answers.",'这个浏览器不能听，先点选答案。')):L('Uses the microphone · voice is never saved','需要麦克风 · 声音不会被保存');
+ return `<div class="isle wide chant"><div class="hd"><div class="sym" style="background:#e5484d"><svg><use href="#ic-mic"/></svg></div><div><h3>${L('Times chant · Sing it','乘法口诀 · 唱一唱')}</h3><small>${L('Chant the times tables to the drum. Ollie listens.','跟着鼓点念口诀，Ollie 听你念对了没有')}</small></div>${store.chantSeen?'':`<span class="newb">${L('New','新')}</span>`}</div>
+ <div class="lvls">${CLV.map((v,i)=>`<button class="cl${i===4?' ch':''}${i===CSEL?' on':''}" data-l="${i}" aria-pressed="${i===CSEL}"><span class="cln">${cLvName(i)}</span><span class="cls">${L(`${cLines(i).length} lines`,`${cLines(i).length} 句`)}${i===4?L(' · challenge',' · 挑战'):''}</span><span class="stars">${starsHTML(sts[i]||0)}</span></button>`).join('')}</div>
+ <div class="crow"><button class="sm" id="calong"><svg><use href="#ic-sound"/></svg>${L('Chant along first','先跟着念')}</button><button class="sm" id="cturn"><svg><use href="#ic-mic"/></svg>${L('Then say it alone','再自己念')}</button><small>${note}</small></div></div>`}
+function chantBind(){document.querySelectorAll('.cl').forEach(b=>b.onclick=()=>{CSEL=+b.dataset.l;document.querySelectorAll('.cl').forEach(e=>{e.classList.toggle('on',e===b);e.setAttribute('aria-pressed',String(e===b))});unlock();drum(0,.4)});
+ $('#calong').onclick=()=>{unlock();cStart(CSEL,true)};$('#cturn').onclick=()=>{unlock();cStart(CSEL,false)};
+ if($('#cmset'))$('#cmset').onclick=()=>{show('set');setView();$('#micsw').scrollIntoView({block:'center'})}}
+function micView(){$('#sm1').textContent=L('Times chant microphone','乘法口诀的麦克风');
+ $('#sm2').textContent=L('Let the game listen to the chant','让游戏听孩子念口诀');
+ $('#sm3').textContent=L('For parents. Chrome sends the voice to Google and Safari sends it to Apple, only to turn it into text. The game never records or saves audio. When off, the child taps the answers.','给家长：Chrome 把声音发给 Google，Safari 发给 Apple，只用来变成文字。游戏不会录音，也不保存声音。关着时，孩子点选答案。');
+ $('#micsw').setAttribute('aria-checked',String(MIC));
+ $('#sm4').textContent=!SRx?L("This browser can't listen (Firefox, or Siri is off on iPad). The child will tap the answers.",'这个浏览器不能听（Firefox，或 iPad 上关了 Siri）。孩子会点选答案。'):window.isSecureContext===false?L('The microphone only works on the https link (GitHub Pages), not on the home Wi-Fi http link.','麦克风只在 https 链接（GitHub Pages）上能用，家里 Wi-Fi 的 http 链接不行。'):IOS?L('On iPad and iPhone the child taps the microphone once for each line.','在 iPad 和 iPhone 上，每一句点一下话筒。'):L('The microphone opens by itself after two drum beats.','两下鼓声后，话筒会自己打开。')}
+$('#micsw').onclick=()=>{MIC=!MIC;try{localStorage.setItem('numberIsland.mic',MIC?'1':'0')}catch(e){}micView();unlock();
+ if(MIC&&srOK()){toast(L('Microphone on. The browser will ask once.','麦克风开了。浏览器会问一次。'),0,3000)}};
+window.__ni.chant={C,CLINES,cJudge,zhHeard,enHeard,cStart,store:()=>store};
 
 home();
 }
