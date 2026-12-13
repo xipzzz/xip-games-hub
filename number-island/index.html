@@ -103,6 +103,7 @@ body.home .note{color:rgba(255,255,255,.8);margin-top:30px}
 .ans>button:active{transform:translateY(5px);box-shadow:0 1px 0 var(--line)}
 .ans>button.no{animation:shake .45s;opacity:.35}
 .ans>button.yes{background:var(--ok);border-color:var(--ok);color:#fff;box-shadow:0 6px 0 #14803f}
+.ans>button.typed{border-color:var(--sea)}
 .ans>button.glow{border-color:var(--ok);animation:pulse 1s infinite}
 @keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
 @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(31,174,91,.3)}}
@@ -291,6 +292,8 @@ body.home #ttl{visibility:hidden}
 .hintp{grid-column:1;grid-row:2;display:none;flex-direction:column;gap:12px;background:#fffaea;color:#0f2b33;border:3px solid var(--sand2);border-radius:24px;box-shadow:0 6px 0 var(--sand2);padding:14px 16px;min-height:0;overflow:auto}
 #play.hopen .hintp{display:flex;width:min(380px,37vw);margin-right:14px}
 #play.hopen>.q{padding-left:16px}#play.hopen .hintb{display:none}
+/* open Hint on a wide screen: the panel runs down beside the answers, so its steps and chart have room */
+#play.hopen .hintp{grid-row:2/4}#play.hopen>.ans{grid-column:2}
 .hback{display:none}
 .hmini{display:none}
 .hh{display:flex;align-items:center;gap:10px}
@@ -311,6 +314,17 @@ body.home #ttl{visibility:hidden}
 .hnav .hsay{width:56px;background:var(--sea);color:#fff;box-shadow:0 4px 0 var(--sea2);flex:none}.hnav .hsay svg{width:26px;height:26px}
 .hnav .hbk{width:88px;background:#fff;border:3px solid var(--sand2);color:#6b5310;flex:none}.hnav .hbk:disabled{opacity:.45}
 .hnav .hnx{flex:1;background:var(--coral);color:#fff;box-shadow:0 4px 0 var(--coral2)}.hnav .hnx svg{width:22px;height:22px}
+/* the times chart in the Big times hints */
+.tchart{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:2px;margin:auto auto 0;width:100%;box-sizing:border-box;padding-top:8px;font-weight:800;font-size:clamp(9px,1.15vw,13px);line-height:1;color:#0f2b33}
+.tchart>*{aspect-ratio:1;display:grid;place-items:center;border-radius:4px;font-style:normal;min-width:0;transition:opacity .2s}
+.tchart .t0{background:#0f2b33;color:#fff}
+.tchart .th{background:var(--rc);color:#fff}
+.tchart .th.hl{box-shadow:0 0 0 2px #0f2b33;position:relative;z-index:1}
+.tchart i{background:color-mix(in srgb,var(--rc) 22%,#fff)}
+.tchart i.sq{background:color-mix(in srgb,var(--rc) 60%,#fff);box-shadow:inset 0 0 0 2px var(--rc)}
+.tchart.on i:not(.ln){opacity:.35}
+.tchart i.ln{background:color-mix(in srgb,var(--rc) 45%,#fff)}
+.tchart i.hit{background:var(--coral);color:#fff;transform:scale(1.3);position:relative;z-index:2;box-shadow:0 2px 6px rgba(0,0,0,.35);border-radius:6px}
 /* writing pad: one box per digit */
 .ans.wr{display:block}
 .wpad{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
@@ -339,9 +353,11 @@ body.home #ttl{visibility:hidden}
  .hintb .bulb{width:36px;height:36px}.hintb .bulb svg{width:22px;height:22px}.hintb b{font-size:13px}.hintb small{font-size:11px}
  .hintp{display:flex;position:fixed;left:0;top:0;bottom:0;width:min(92vw,380px);z-index:30;border-radius:0 26px 26px 0;border-width:0 3px 0 0;transform:translateX(-106%);transition:transform .3s;padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:calc(18px + env(safe-area-inset-bottom))}
  #play.hopen .hintp{width:min(92vw,380px);margin:0;transform:none}
+ #play.hopen>.ans{grid-column:1/-1}
  #play.hopen>.q{padding-left:62px}#play.hopen .hintb{display:flex}
  #play.hopen .hback{display:block;position:fixed;inset:0;background:rgba(15,43,51,.35);z-index:29}
  .hcard .he{font-size:32px}
+ .tchart{font-size:clamp(9px,2.7vw,12px);gap:1.5px}
  .hmini{display:flex;justify-content:center;background:var(--bg);border-radius:16px;padding:8px 4px;margin-top:4px}.hmini .colw{font-size:30px}.hmini .colw .ka>i{border-radius:8px;border-width:2px}
  .wc{width:78px;height:100px;border-radius:16px}.wc .gh{font-size:64px}.wdot{font-size:52px}
  .cells{gap:6px}
@@ -1061,13 +1077,30 @@ function hintOpen(){
  if(S.intro)return;const q=S.qs[S.i];if(H.q!==q){H.q=q;H.st=[];H.i=0}
  if(!H.st.length)H.st=steps(q);S.hint=true;hintShow(true);hintSay();
 }
+
+/* Big times hints: a 1 to 10 times chart; the step's "a × b" lights its row and column */
+function ttChart(s){
+ const m=(s.e||'').match(/(\d+) × (\d+)/),r=m&&+m[1]>=1&&+m[1]<=10?+m[1]:0,c=m&&+m[2]>=1&&+m[2]<=10?+m[2]:0,on=r&&c;
+ let h=`<div class="tchart${on?' on':''}" role="img" aria-label="${L('Times chart, 1 to 10','乘法表，1 到 10')}"><b class="t0">×</b>`;
+ for(let j=1;j<=10;j++)h+=`<b class="th${on&&j===c?' hl':''}" style="--rc:${TTC[j-1]}">${j}</b>`;
+ for(let i=1;i<=10;i++){
+  h+=`<b class="th${on&&i===r?' hl':''}" style="--rc:${TTC[i-1]}">${i}</b>`;
+  for(let j=1;j<=10;j++){const hit=on&&i===r&&j===c;h+=`<i class="${i===j?'sq':''}${on&&(i===r||j===c)?' ln':''}${hit?' hit':''}" style="--rc:${TTC[i-1]}">${hit&&s.last?'?':i*j}</i>`}
+ }
+ return h+'</div>';
+}
+/* the chart shrinks to the room left in the panel, so the step text and the buttons always show */
+function fitChart(){const t=$('#hcard .tchart'),pn=$('#hintp');if(!t||!pn.offsetHeight)return;t.style.width='';t.style.fontSize='';
+ const over=pn.scrollHeight-pn.clientHeight;if(over>0){const w=Math.max(150,t.offsetWidth-over-4);t.style.width=w+'px';t.style.fontSize=Math.max(8,w/11*.42)+'px'}}
+if(window.ResizeObserver)new ResizeObserver(()=>requestAnimationFrame(fitChart)).observe($('#hintp'));
 function hintDraw(){
  const s=H.st[H.i],n=H.st.length,q=H.q;if(!s)return;
  $('#hpt').textContent=L('Hint','提示');
  $('#hbar').innerHTML=rep(n,i=>`<i class="${i<H.i?'d':i===H.i?'c':''}"></i>`);
  $('#hstep').textContent=L(`Step ${H.i+1} of ${n}`,`第 ${H.i+1} 步，共 ${n} 步`);
  $('#hdone').innerHTML=H.i?`<div class="hdn"><svg><use href="#ic-check"/></svg>${H.st[H.i-1].t}${H.st[H.i-1].e&&!/\?/.test(H.st[H.i-1].e)&&H.st[H.i-1].e.length<24?': '+H.st[H.i-1].e:''}</div>`:'';
- $('#hcard').innerHTML=`<div class="ht">${s.t}</div>${s.e?`<div class="he">${s.e}</div>`:''}<div class="hx">${s.x||''}</div>${q&&q.col?`<div class="hmini">${colHTML(q,s.v||{})}</div>`:''}`;
+ $('#hcard').innerHTML=`<div class="ht">${s.t}</div>${s.e?`<div class="he">${s.e}</div>`:''}<div class="hx">${s.x||''}</div>${q&&q.col?`<div class="hmini">${colHTML(q,s.v||{})}</div>`:''}${q&&q.isle==='bigx'?ttChart(s):''}`;
+ requestAnimationFrame(fitChart);
  $('#hbk').textContent=L('Back','上一步');$('#hbk').disabled=!H.i;
  $('#hnx').innerHTML=s.last?L('Now you try!','你来试试！'):`${L('Next step','下一步')}<svg><use href="#ic-next"/></svg>`;
  $('#hsay').setAttribute('aria-label',L('Read to me','读给我听'));$('#hclose').setAttribute('aria-label',L('Close','关上'));
@@ -1093,7 +1126,8 @@ function ttAnim(q){
 
 /* ---------- answers: tap one of three, or write it with a finger ---------- */
 let WM=null;try{const w=localStorage.getItem('numberIsland.write');WM=w==null?null:w==='1'}catch(e){}
-const wmode=q=>WM!==null?WM:isBig(q);
+/* handwriting only from the Big numbers islands on; the first islands always tap (or type) */
+const wmode=q=>isBig(q)&&(WM!==null?WM:true);
 /* digit reader for the writing boxes: a $P point-cloud recognizer (Vatavu, Anthony, Wobbrock 2012) with drawn templates */
 const DIG=(()=>{
  const N=32,arc=(cx,cy,rx,ry,a0,a1,n=14)=>Array.from({length:n+1},(_,i)=>{const t=(a0+(a1-a0)*i/n)*Math.PI/180;return [cx+rx*Math.cos(t),cy+ry*Math.sin(t)]});
@@ -1228,6 +1262,18 @@ function checkWritten(){
  if(r.gap){toast(L('Fill every box after the first one','从第一格开始，每一格都要写'),1,2500);return}
  answer(null,r.v);
 }
+
+/* typing an answer: digits pick the button with that number (Enter picks an exact match) */
+let KB='',KBt=0;
+document.addEventListener('keydown',e=>{
+ if(cur!=='play'||S.intro||S.lock||e.metaKey||e.ctrlKey||e.altKey)return;const q=S.qs[S.i];if(!q||wmode(q))return;
+ const bs=[...document.querySelectorAll('#ans>button[data-v]')].filter(b=>!b.disabled);if(!bs.length)return;
+ if(/^[0-9]$/.test(e.key))KB+=e.key;else if(e.key==='Backspace')KB=KB.slice(0,-1);else if(e.key!=='Enter')return;
+ e.preventDefault();clearTimeout(KBt);KBt=setTimeout(()=>{KB='';bs.forEach(b=>b.classList.remove('typed'))},2500);
+ const t=KB,show=b=>b.textContent.replace(/\D/g,''),hit=bs.filter(b=>show(b)===t),pre=bs.filter(b=>show(b).startsWith(t));
+ bs.forEach(b=>b.classList.toggle('typed',!!KB&&pre.includes(b)));
+ if(hit.length===1&&(e.key==='Enter'||pre.length===1)){const b=hit[0];KB='';bs.forEach(x=>x.classList.remove('typed'));answer(b,+b.dataset.v)}
+});
 function setAns(q){
  const w=wmode(q),A=$('#ans');
  $('#wmodet').textContent=w?L('Tap answers','点选答案'):L('Write it','用手写');$('#wmode use').setAttribute('href',w?'#ic-tap':'#ic-pen');
@@ -1316,7 +1362,7 @@ function ask(){
  $('#ask').textContent=askText(q);
  pic(q);
  $('#helpt').textContent=hands(q)?L('Count with fingers','用手指数'):L('Count with me','跟我一起数');
- $('#help').style.display=isBig(q)?'none':'';$('#play').classList.toggle('col',!!q.col);$('#hintt').textContent=L('Hint','提示');
+ $('#help').style.display=isBig(q)?'none':'';$('#wmode').style.display=isBig(q)?'':'none';$('#play').classList.toggle('col',!!q.col);$('#hintt').textContent=L('Hint','提示');
  hintReset(q);setAns(q);sumReset(q);
  say(speakQ(q));
 }
