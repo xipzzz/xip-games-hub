@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wavetop</title>
+<meta name="description" content="A 3D plane race for your browser. Fly low over the water to go fast.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@500;700&family=JetBrains+Mono:wght@700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="title">
+<main id="stage" tabindex="-1">
+  <canvas id="c" aria-label="Wavetop, a 3D plane race"></canvas>
+  <div id="shade"></div>
+  <div id="signs" aria-hidden="true"><div id="sign" hidden><svg viewBox="0 0 44 36" width="44" height="36"><path d="M5 5h34L22 31z" fill="#ffcb1f" stroke="#10223e" stroke-width="5" stroke-linejoin="round"/></svg><b></b></div></div>
+  <div id="hit"></div>
+
+  <div class="hud top">
+    <div class="rank"><b id="pos">6</b><i>/6</i></div>
+    <div class="laps"><span id="lap">Lap 1 of 3</span><span id="time">0:00.00</span><span id="gap"></span></div>
+  </div>
+  <canvas id="map" class="hud" width="320" height="320" aria-hidden="true"></canvas>
+  <span id="gate" class="hud"></span>
+  <button id="stop" class="hud" type="button" aria-label="Pause"><s></s><s></s></button>
+  <p id="say" role="status"></p>
+  <div class="hud nums">
+    <p class="more">Tap the blocks to raise the graphics</p>
+    <div class="g"><span>GRAPHICS</span><div class="blocks" role="group" aria-label="Graphics level"></div></div>
+    <div class="read"><b id="kts">0</b><i>KTS</i><b id="ft">0</b><i>FT</i><em id="fast">Low and fast</em></div>
+  </div>
+  <button id="boost" class="hud" type="button"><span>Boost</span><small>Space</small></button>
+  <div id="stick" hidden><u></u></div>
+
+  <section id="title">
+    <h1>Wavetop</h1>
+    <p>Fly low to go fast. Three laps, five rivals.</p>
+    <button id="go" class="main" type="button">Start race</button>
+    <p class="how keys"><kbd>←</kbd><kbd>→</kbd> steer <kbd>↑</kbd><kbd>↓</kbd> climb and dive <kbd>Space</kbd> boost</p>
+    <p class="how touch">Drag anywhere to fly. Hold Boost with your other thumb.</p>
+    <p id="best"></p>
+  </section>
+
+  <section id="pause" class="sheet" hidden>
+    <h2>Paused</h2>
+    <button id="resume" class="main" type="button">Keep flying</button>
+    <button id="restart" type="button">Restart race</button>
+    <button id="invert" type="button"></button>
+    <button id="mute" type="button"></button>
+    <button id="home1" type="button">Leave race</button>
+    <div class="g"><span>GRAPHICS</span><div class="blocks" role="group" aria-label="Graphics level"></div></div>
+    <p class="gname"></p>
+  </section>
+
+  <section id="end" class="sheet" hidden>
+    <h2 id="endT">You won!</h2>
+    <p id="endS"></p>
+    <ol id="board"></ol>
+    <button id="again" class="main" type="button">Race again</button>
+    <button id="home2" type="button">Back to start</button>
+  </section>
+  <p id="load">Getting the planes ready</p>
+</main>
+<script src="three.min.js"></script>
+<script src="atmosphere.js"></script>
+<script src="clouds.js"></script>
+<script src="erosion.js"></script>
+<script src="pbr.js"></script>
+<script src="waves.js"></script>
+<script src="world.js"></script>
+<script src="planes.js"></script>
+<script src="sound.js"></script>
+<script src="film.js"></script>
+<script src="game.js"></script>
+<script>Game.boot();</script>
+</body>
+</html>

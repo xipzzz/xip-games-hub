@@ -23,6 +23,14 @@ Cute Car Dash is a 3D highway runner: grab stars, transform (including into a UF
 
 Lane Party is a related transforming-highway game (auto-drive, steer, coins and portals). The iPad play folder is a later build of the same game, tuned for iPad. No Codex source folder for this car game was found on the Mini.
 
+### Wavetop · plane race
+
+| Game | Version | Pages | Home Wi-Fi |
+| --- | --- | --- | --- |
+| Wavetop | Claude | [wavetop](https://xipzzz.github.io/xip-games-hub/wavetop/) | not on the Mini yet |
+
+A 3D plane race over the sea: three laps, five rivals, and flying low is faster. Tap the six blocks to raise the graphics, from flat shapes to clouds, a mirror sea and motion blur. Plain JavaScript with [three.js](https://threejs.org) (MIT), no build step.
+
 ### Ice Cream Sort
 
 | Game | Version | Pages | Home Wi-Fi |
