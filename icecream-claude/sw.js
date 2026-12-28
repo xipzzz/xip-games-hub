@@ -1,6 +1,6 @@
 // Generated at build time.
-const CACHE = 'icecream-sort-mwqc823t';
-const PRECACHE = ["./","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/maskable-512.png","./icons/apple-touch-icon.png","./assets/index-DnIQcsmd.js","./assets/index-LgC5QYIw.css"];
+const CACHE = 'icecream-sort-mwqc823t-2';
+const PRECACHE = ["./","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/maskable-512.png","./icons/apple-touch-icon.png","./assets/index-DnIQcsmd.js","./assets/index-LgC5QYIw-2.css"];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
 });
