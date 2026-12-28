@@ -52,10 +52,12 @@ const Air = (() => {
       ac=airBetween(ac,av/ad,ad,cameraPosition.y);gl_FragColor.rgb=coded?linearToOutputTexel(vec4(ac,1.)).rgb:ac;
     }else gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar,vFogDepth));
   #endif`;
-  // Soft shadow edges: 16 looks around each spot, turned a little from dot to dot, in place of one hard step.
+  // Soft shadow edges: up to 16 looks around each spot, turned a little from dot to dot, in place of one hard step.
   S.shadowmap_pars_fragment = S.shadowmap_pars_fragment.replace('#if defined( SHADOWMAP_TYPE_PCF )', `#if defined( SHADOWMAP_TYPE_PCF_SOFT )
       vec2 tx=vec2(1.)/shadowMapSize;float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));shadow=0.;
-      for(int i=0;i<16;i++){float q=sqrt((float(i)+.5)/16.)*3.4,a=float(i)*2.3999632+turn;shadow+=texture2DCompare(shadowMap,shadowCoord.xy+vec2(cos(a),sin(a))*q*tx,shadowCoord.z);}shadow/=16.;
+      #define SHADE_AT(i) {float q=sqrt((float(i)+.5)/16.)*3.4,a=float(i)*2.3999632+turn;shadow+=texture2DCompare(shadowMap,shadowCoord.xy+vec2(cos(a),sin(a))*q*tx,shadowCoord.z);}
+      SHADE_AT(0) SHADE_AT(11) SHADE_AT(12) SHADE_AT(13) SHADE_AT(14) // five looks first: all light or all dark means this dot is not on an edge
+      if(shadow>.01&&shadow<4.99){for(int i=1;i<11;i++)SHADE_AT(i) SHADE_AT(15) shadow/=16.;}else shadow/=5.;
     #elif defined( SHADOWMAP_TYPE_PCF )`);
   return { sun, light, sky, GLSL, SKY, beam, look: { near0, at45, at90, away } };
 })();

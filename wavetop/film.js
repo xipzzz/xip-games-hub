@@ -15,8 +15,8 @@ const Film = (() => {
     void main(){vec4 c=texture2D(m,u);vec2 v=c.xy;float best=dot(v,v);
       for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,i==0||i==2?-1.:1.)*px*7.;vec4 q=texture2D(m,u+o);float l=dot(q.xy,q.xy);if(q.z<c.z*.95&&l>best){best=l;v=q.xy;}}
       vec3 own=texture2D(a,u).rgb;float n=length(v/px);if(n<.8){gl_FragColor=vec4(own,1.);return;}
-      float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5,w=1.;vec3 s=own;
-      for(int i=0;i<14;i++){float t=(float(i)+.5+j)/14.-.5;vec2 p=clamp(u+v*t,px,1.-px);vec4 q=texture2D(m,p);
+      float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5,w=1.,N=clamp(ceil(n),5.,14.);vec3 s=own; // a short path needs fewer looks
+      for(int i=0;i<14;i++){if(float(i)>=N)break;float t=(float(i)+.5+j)/N-.5;vec2 p=clamp(u+v*t,px,1.-px);vec4 q=texture2D(m,p);
         float far=abs(t)*n,behind=smoothstep(c.z*.86,c.z*.96,q.z),front=clamp(length(q.xy/px)*.5-far+1.,0.,1.),mine=clamp(length(c.xy/px)*.5-far+1.,0.,1.),g=mix(front,mine,behind);
         s+=min(texture2D(a,p).rgb,vec3(5.))*g;w+=g;}
       gl_FragColor=vec4(s/w,1.);}`, { a: { value: null }, m: { value: null }, px: { value: new T.Vector2() } });

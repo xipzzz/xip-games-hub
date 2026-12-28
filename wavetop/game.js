@@ -138,9 +138,11 @@ const Game = (() => {
   const blur = pass('uniform sampler2D a;uniform vec2 d;void main(){vec3 c=texture2D(a,u).rgb*.227;c+=(texture2D(a,u+d*1.385).rgb+texture2D(a,u-d*1.385).rgb)*.316;c+=(texture2D(a,u+d*3.231).rgb+texture2D(a,u-d*3.231).rgb)*.07;gl_FragColor=vec4(c,1.);}', { a: { value: null }, d: { value: new T.Vector2() } });
   // Sun rays: smear the bright sky away from the sun. Mountains and planes in front cut dark gaps into it.
   const rays = pass('uniform sampler2D a;uniform vec2 s;uniform float k;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}void main(){vec2 d=(s-u)/26.,p=u+d*h(gl_FragCoord.xy);vec3 c=vec3(0.);float w=1.;for(int i=0;i<26;i++){vec3 q=texture2D(a,clamp(p,0.,1.)).rgb;c+=smoothstep(vec3(.55),vec3(1.5),q)*w;w*=.945;p+=d;}gl_FragColor=vec4(c/26.*k*vec3(1.,.72,.45),1.);}', { a: { value: null }, s: { value: new T.Vector2() }, k: { value: 0 } });
+  const half = pass('uniform sampler2D a;uniform vec2 d;void main(){gl_FragColor=vec4((texture2D(a,u+d).rgb+texture2D(a,u-d).rgb+texture2D(a,u+vec2(d.x,-d.y)).rgb+texture2D(a,u+vec2(-d.x,d.y)).rgb)*.25,1.);}', { a: { value: null }, d: { value: new T.Vector2() } }); // a quarter-size copy: soft things can be made from it
   const last = pass('uniform sampler2D a,b,r;' + Film.GRADE + 'void main(){vec3 c=texture2D(a,u).rgb+texture2D(b,u).rgb*.36+texture2D(r,u).rgb;c=grade(c,u-.5);gl_FragColor=vec4(mix(pow(c,vec3(.41666))*1.055-.055,c*12.92,vec3(lessThanEqual(c,vec3(.0031308)))),1.);}', { a: { value: null }, b: { value: null }, r: { value: null } });
-  let size = { w: 1, h: 1, pr: 1, cap: 2 };
-  const targets = () => { Object.values(rt).forEach(r => r.dispose()); const w = Math.round(size.w * size.pr), h = Math.round(size.h * size.pr), o = { type: HF }, deep = (x, y, n) => new T.WebGLRenderTarget(x, y, { type: HF, samples: n, depthTexture: new T.DepthTexture(x, y, T.UnsignedIntType) }), f = Math.max(2, Math.sqrt(w * h / 230000)); rt.main = deep(w, h, 4); rt.sky = new T.WebGLRenderTarget(w, h, { type: HF, depthBuffer: false }); rt.path = new T.WebGLRenderTarget(w, h, { type: HF, depthBuffer: false, magFilter: T.NearestFilter, minFilter: T.NearestFilter }); rt.end = new T.WebGLRenderTarget(w, h, { depthBuffer: false }); rt.film = new T.WebGLRenderTarget(w, h, { type: HF, depthBuffer: false }); rt.mist = new T.WebGLRenderTarget(Math.round(w / f), Math.round(h / f), { type: HF, depthBuffer: false }); rt.a = new T.WebGLRenderTarget(w >> 2, h >> 2, o); rt.b = new T.WebGLRenderTarget(w >> 2, h >> 2, o); rt.r = new T.WebGLRenderTarget(w >> 2, h >> 2, o); rt.mir0 = deep(w >> 1, h >> 1, 0); rt.mir = new T.WebGLRenderTarget(w >> 1, h >> 1, { type: HF, depthBuffer: false }); rt.mist2 = new T.WebGLRenderTarget(w >> 3, h >> 3, { type: HF, depthBuffer: false }); };
+  let size = { w: 1, h: 1, pr: 1, cap: 2 }, lit = true;
+  const lean = t => { t.texture.format = 'RGB'; t.texture.internalFormat = 'R11F_G11F_B10F'; return t; }; // half the memory per dot, for pictures that need no see-through part
+  const targets = () => { Object.values(rt).forEach(r => r.dispose()); const w = Math.round(size.w * size.pr), h = Math.round(size.h * size.pr), o = { type: HF }, deep = (x, y, n) => new T.WebGLRenderTarget(x, y, { type: HF, samples: n, depthTexture: new T.DepthTexture(x, y, T.UnsignedIntType) }), f = Math.max(2, Math.sqrt(w * h / 230000)); rt.main = lean(deep(w, h, 4)); rt.sky = lean(new T.WebGLRenderTarget(w, h, { type: HF, depthBuffer: false })); rt.path = new T.WebGLRenderTarget(w, h, { type: HF, depthBuffer: false, magFilter: T.NearestFilter, minFilter: T.NearestFilter }); rt.end = new T.WebGLRenderTarget(w, h, { depthBuffer: false }); rt.film = new T.WebGLRenderTarget(w, h, { type: HF, depthBuffer: false }); rt.mist = new T.WebGLRenderTarget(Math.round(w / f), Math.round(h / f), { type: HF, depthBuffer: false }); rt.a = new T.WebGLRenderTarget(w >> 2, h >> 2, o); rt.b = new T.WebGLRenderTarget(w >> 2, h >> 2, o); rt.r = new T.WebGLRenderTarget(w >> 2, h >> 2, o); rt.q = new T.WebGLRenderTarget(w >> 2, h >> 2, o); lit = true; rt.mir0 = lean(deep(w >> 1, h >> 1, 0)); rt.mir = lean(new T.WebGLRenderTarget(w >> 1, h >> 1, { type: HF, depthBuffer: false })); rt.mist2 = new T.WebGLRenderTarget(w >> 3, h >> 3, { type: HF, depthBuffer: false }); };
   const mirror = () => {
     const f = tmp.set(0, 0, -1).applyQuaternion(cam.quaternion), u = eye.set(0, 1, 0).applyQuaternion(cam.quaternion); mcam.position.set(cam.position.x, -cam.position.y, cam.position.z); mcam.up.set(u.x, -u.y, u.z); mcam.lookAt(cam.position.x + f.x, -cam.position.y - f.y, cam.position.z + f.z);
     mcam.projectionMatrix.copy(cam.projectionMatrix); mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse); mcam.updateMatrixWorld(); W.seaU.mirM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse);
@@ -148,12 +150,20 @@ const Game = (() => {
     const pl = cut.set(up1, -.05).applyMatrix4(mcam.matrixWorldInverse), c = c4.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = mcam.projectionMatrix.elements, qx = (Math.sign(c.x) + e[8]) / e[0], qy = (Math.sign(c.y) + e[9]) / e[5], qw = (1 + e[10]) / e[14]; c.multiplyScalar(2 / (c.x * qx + c.y * qy - c.z + c.w * qw)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w;
     W.hidden().forEach(o => o.visible = false); ren.setRenderTarget(rt.mir0); ren.render(W.scene, mcam); W.hidden().forEach(o => o.visible = true); Clouds.draw(quad, mcam, rt.mir0, rt.mist2, rt.mir, time, true); W.seaU.mir.value = rt.mir.texture;
   }, cut = new T.Plane(), up1 = new T.Vector3(0, 1, 0), c4 = new T.Vector4();
+  // The first time something is drawn, the graphics chip has to prepare it, and that can freeze a race for a moment.
+  // So when the graphics level changes, draw everything once out of sight: things behind you, and effects that only start later.
+  let warm = -1;
+  const rehearse = () => {
+    warm = W.level; const back = []; W.scene.traverse(o => { const m = o.material; if (!m) return; const v = o.visible, c = o.frustumCulled; if (v || m.isShaderMaterial) { back.push([o, v, c]); o.visible = true; o.frustumCulled = false; } });
+    if (W.level >= 6) mirror(); ren.setRenderTarget(W.level >= 6 ? rt.main : null); ren.render(W.scene, cam); back.forEach(([o, v, c]) => { o.visible = v; o.frustumCulled = c; });
+  };
   const draw = dt => {
+    if (W.level >= 6 && !rt.main) targets(); if (warm !== W.level) rehearse();
     if (W.level < 6) { ren.setRenderTarget(null); ren.render(W.scene, cam); return; }
-    if (!rt.main) targets(); ren.shadowMap.autoUpdate = true; mirror(); ren.shadowMap.autoUpdate = false; ren.setRenderTarget(rt.main); ren.render(W.scene, cam); ren.shadowMap.autoUpdate = true; Clouds.draw(quad, cam, rt.main, rt.mist, rt.sky, time); Film.blur(quad, cam, rt.sky.texture, rt.main.depthTexture, rt.path, rt.film, planes.map(p => p.g.o), dt, reduced || mode === 'title' ? 0 : me.boosting ? .017 : .009);
+    ren.shadowMap.autoUpdate = true; mirror(); ren.shadowMap.autoUpdate = false; ren.setRenderTarget(rt.main); ren.render(W.scene, cam); ren.shadowMap.autoUpdate = true; Clouds.draw(quad, cam, rt.main, rt.mist, rt.sky, time); Film.blur(quad, cam, rt.sky.texture, rt.main.depthTexture, rt.path, rt.film, planes.map(p => p.g.o), dt, reduced || mode === 'title' ? 0 : me.boosting ? .017 : .009);
     pick.uniforms.a.value = rt.film.texture; quad(pick, rt.a); const w = 1 / rt.a.width, h = 1 / rt.a.height;
     for (const k of [1, 2.2]) { blur.uniforms.a.value = rt.a.texture; blur.uniforms.d.value.set(w * k, 0); quad(blur, rt.b); blur.uniforms.a.value = rt.b.texture; blur.uniforms.d.value.set(0, h * k); quad(blur, rt.a); }
-    const sp = tmp.copy(W.sunSeen).multiplyScalar(4000).add(cam.position).project(cam), face = cam.getWorldDirection(eye).dot(W.sunSeen); rays.uniforms.a.value = rt.film.texture; rays.uniforms.s.value.set(sp.x * .5 + .5, sp.y * .5 + .5); rays.uniforms.k.value = reduced ? 0 : clamp((face - .25) / .5, 0, 1) * .5; quad(rays, rt.r); last.uniforms.r.value = rt.r.texture;
+    const sp = tmp.copy(W.sunSeen).multiplyScalar(4000).add(cam.position).project(cam), face = cam.getWorldDirection(eye).dot(W.sunSeen); rays.uniforms.a.value = rt.q.texture; rays.uniforms.s.value.set(sp.x * .5 + .5, sp.y * .5 + .5); rays.uniforms.k.value = reduced ? 0 : clamp((face - .25) / .5, 0, 1) * .5; if (rays.uniforms.k.value > 0) { half.uniforms.a.value = rt.film.texture; half.uniforms.d.value.set(1 / rt.film.width, 1 / rt.film.height); quad(half, rt.q); quad(rays, rt.r); lit = true; } else if (lit) { quad(rays, rt.r); lit = false; } last.uniforms.r.value = rt.r.texture;
     last.uniforms.a.value = rt.film.texture; last.uniforms.b.value = rt.a.texture; quad(last, rt.end); Film.finish(quad, rt.end.texture, rt.end.width, rt.end.height);
   };
   const resize = () => { const e = $('stage'), w = e.clientWidth || innerWidth, h = e.clientHeight || innerHeight; size.w = w; size.h = h; size.pr = Math.min(devicePixelRatio || 1, size.cap); ren.setPixelRatio(size.pr); ren.setSize(w, h, false); cam.aspect = w / h; if (rt.main) targets(); };
@@ -187,15 +197,21 @@ const Game = (() => {
       signs(g, n);
     } else for (const e of [sign, ...tags]) if (!e.hidden) e.hidden = true;
   };
-  const setG = (n, quiet) => { W.setLevel(n); store.set('graphics', W.level); document.querySelectorAll('.blocks button').forEach(b => { const on = +b.dataset.n <= W.level; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); document.querySelectorAll('.gname').forEach(e => e.textContent = W.NAMES[W.level]); if (!quiet && !paused && mode !== 'title') say(W.NAMES[W.level], 'tip', 1.8); if (W.level === 6 && ren && !rt.main) targets(); };
+  const setG = (n, quiet) => { W.setLevel(n); store.set('graphics', W.level); document.querySelectorAll('.blocks button').forEach(b => { const on = +b.dataset.n <= W.level; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); document.querySelectorAll('.gname').forEach(e => e.textContent = W.NAMES[W.level]); if (!quiet && !paused && mode !== 'title') say(W.NAMES[W.level], 'tip', 1.8); if (W.level === 6 && ren && !rt.main) targets(); if (ren && (size.cap < 2 || stuck)) { size.cap = 2; stuck = false; tried = null; slow = 0; resize(); } };
 
   /* ---------- start up ---------- */
-  let prev = 0, slow = 0, frames = 0, spent = 0;
+  let prev = 0, slow = 0, frames = 0, spent = 0, tried = null, stuck = false;
+  // Hold 60 pictures a second: when a slower device falls behind, draw fewer dots. If that didn't help, dots were not the problem, so go back.
+  const pace = ms => {
+    if (tried) { const t = tried; tried = null; if (ms > t.ms * .96) { size.cap = t.cap; stuck = true; resize(); return; } }
+    slow = ms > 17.5 ? slow + 1 : 0; if (slow < 2 || stuck) return; slow = 0;
+    const next = [1.5, 1.25, 1, .8].find(c => c < size.pr - .01 && (c >= 1 || ms > 22)); if (next) { tried = { ms, cap: size.cap }; size.cap = next; resize(); }
+  };
   const frame = now => {
     requestAnimationFrame(frame); const raw = (now - prev) / 1000; prev = now; const dt = clamp(raw, 0, .05); if (Game.hold) return;
     if (!paused) { let left = dt; while (left > 1e-4) { const h = Math.min(left, 1 / 60); step(h); left -= h; } }
     render(paused ? 0 : dt);
-    if (raw < .25) { spent += raw; if (++frames === 50) { const ms = spent * 20; slow = ms > 23 ? slow + 1 : 0; frames = spent = 0; if (slow >= 2 && size.cap > 1) { size.cap = size.cap > 1.5 ? 1.5 : size.cap > 1.25 ? 1.25 : 1; slow = 0; resize(); } } }
+    if (raw < .25) { spent += raw; if (++frames === 50) { const ms = spent * 20; frames = spent = 0; pace(ms); } }
   };
   const render = dt => { planes.forEach(p => Planes.pose(p.g, p, dt, time)); camera(dt); W.s = me.s - 2; haunt(); Planes.rush(me, dt, W.level >= 4 && !reduced && mode === 'race'); W.update(time, me.g.o.position, reduced); hud(dt); Sound.fly(me.v, me.boosting, !paused && (mode === 'race' || mode === 'count')); draw(dt); };
   const boot = () => {

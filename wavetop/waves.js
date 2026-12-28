@@ -48,8 +48,8 @@ const Waves = (() => {
         vec2 fine=(a*.34+b*.3*calm+s2*.22*calm*calm)*mix(.35,1.,calm);
         vec3 n=normalize(vec3(-g.x*1.08+fine.x*1.2,1.,-g.y*1.08+fine.y*1.2));
         float patch0=texture2D(fo,g0/90.).g,d=(1.-land)*63.75,shallow=smoothstep(.3,1.,land)*smoothstep(.2,.95,land+(patch0-.5)*.16),fr=.03+.8*pow(1.-max(dot(n,e),0.),4.2);
-        vec3 r=reflect(-e,n);r.y=abs(r.y);vec3 skyc=mix(skyA,skyB,smoothstep(.02,.45,r.y));if(air>.5)skyc=airSky(vec3(r.x,max(r.y,.02),r.z));
-        if(mirOn>.5){vec2 u=m.xy/m.w+(-g*.4+fine)*vec2(.13,.2)*calm;skyc=texture2D(mir,clamp(u,.002,.998)).rgb;fr=min(1.,fr*1.15+.06);}fr*=mix(.5,1.,smoothstep(14.,150.,dist));
+        vec3 r=reflect(-e,n);r.y=abs(r.y);vec3 skyc;if(mirOn<.5)skyc=air>.5?airSky(vec3(r.x,max(r.y,.02),r.z)):mix(skyA,skyB,smoothstep(.02,.45,r.y));
+        else{vec2 u=m.xy/m.w+(-g*.4+fine)*vec2(.13,.2)*calm;skyc=texture2D(mir,clamp(u,.002,.998)).rgb;fr=min(1.,fr*1.15+.06);}fr*=mix(.5,1.,smoothstep(14.,150.,dist));
         // Water colour: dark in the troughs, and sea green where low light shines through a crest.
         float top=smoothstep(-2.4,3.6,up);vec3 col=mix(deep*.42,deep*1.12,top);
         float through=pow(max(dot(-e,normalize(vec3(sunD.x,.05,sunD.z))),0.),3.)*smoothstep(.4,3.4,up)+smoothstep(1.2,4.,up)*.42;

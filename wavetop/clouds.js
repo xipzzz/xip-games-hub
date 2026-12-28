@@ -54,18 +54,21 @@ const Clouds = (() => {
       if(sum<.004)return;mean/=sum;float gone=1.-smoothstep(3200.,7400.,mean);c=airBetween(c/sum,v,mean*.8,eye.y);
       gl_FragColor=vec4(c*sum*gone,1.-(1.-T)*gone);}`, { n: { value: null }, cw: { value: new T.Matrix4() }, eye: { value: new T.Vector3() }, t: { value: 0 }, airT: { value: Air.sky } }, { STEPS: steps });
   // The mist is worked out on a small picture and spread onto the big one. Only dots at the same depth are mixed, so planes and peaks keep a sharp edge.
-  const lay = mat(`uniform sampler2D a,m;uniform vec2 px;bool bad(vec3 c){return any(isnan(c))||any(isinf(c));}
+  // No mist can hang in front of anything lower than the clouds, so sea and most land skip that work.
+  const lay = mat(`uniform sampler2D a,m;uniform vec2 px;uniform vec4 up;bool bad(vec3 c){return any(isnan(c))||any(isinf(c));}
     void main(){vec3 c=texture2D(a,u).rgb;for(int i=1;i<7&&bad(c);i++)c=texture2D(a,u+vec2(i%2==0?1.:-1.,.6)*px*float(i)).rgb;if(bad(c))c=vec3(.3);c=clamp(c,0.,60.); // a broken number, from a glint on something tiny and far, borrows a neighbour's colour
-      float z=texture2D(dep,u).r,d=min(length(seen(u,z)),9000.);if(z>=1.)d=9000.;vec4 s=vec4(0.);float w=0.;vec2 o=(floor(u/px)+.5)*px;
-      for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 q=o+vec2(x,y)*px;float e=texture2D(dep,q).r,f=e>=1.?9000.:min(length(seen(q,e)),9000.);vec2 r=(q-u)/px;float k=exp(-dot(r,r)*.95)/(1.+abs(f-d)*.06)+1e-6;s+=texture2D(m,q)*k;w+=k;}
-      s/=w;gl_FragColor=vec4(c*s.a+s.rgb,1.);}`, { a: { value: null }, m: { value: null }, px: { value: new T.Vector2() } });
+      float z=texture2D(dep,u).r;vec3 at=seen(u,z);if(z<1.&&dot(up,vec4(at,1.))<LOW){gl_FragColor=vec4(c,1.);return;}
+      vec4 s=vec4(0.);float w=0.,d=min(length(at),9000.);vec2 o=(floor(u/px)+.5)*px;
+      if(z>=1.){for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 q=o+vec2(x,y)*px,r=(q-u)/px;float k=exp(-dot(r,r)*.95)*(texture2D(dep,q).r>=1.?1.:.003)+1e-6;s+=texture2D(m,q)*k;w+=k;}}
+      else       for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 q=o+vec2(x,y)*px;float e=texture2D(dep,q).r,f=e>=1.?9000.:min(length(seen(q,e)),9000.);vec2 r=(q-u)/px;float k=exp(-dot(r,r)*.95)/(1.+abs(f-d)*.06)+1e-6;s+=texture2D(m,q)*k;w+=k;}
+      s/=w;gl_FragColor=vec4(c*s.a+s.rgb,1.);}`, { a: { value: null }, m: { value: null }, px: { value: new T.Vector2() }, up: { value: new T.Vector4() } }, { LOW: (LOW - 4).toFixed(1) });
   const big = march(44), small = march(18);
   const inv = new T.Matrix4();
   // from: the finished view with its depth. mist: small picture. to: where the view with clouds goes.
   const draw = (quad, cam, from, mist, to, t, mirror) => {
     if (!noise) finish(); const p = mirror ? small : big, U = p.uniforms; inv.copy(cam.projectionMatrix).invert();
     U.n.value = noise; U.dep.value = from.depthTexture; U.pi.value.copy(inv); U.cw.value.copy(cam.matrixWorld); U.eye.value.copy(cam.position); U.t.value = t; quad(p, mist);
-    const V = lay.uniforms; V.a.value = from.texture; V.dep.value = from.depthTexture; V.m.value = mist.texture; V.pi.value.copy(inv); V.px.value.set(1 / mist.width, 1 / mist.height); quad(lay, to);
+    const V = lay.uniforms; V.a.value = from.texture; V.dep.value = from.depthTexture; V.m.value = mist.texture; V.pi.value.copy(inv); V.px.value.set(1 / mist.width, 1 / mist.height); const e = cam.matrixWorld.elements; V.up.value.set(e[1], e[5], e[9], e[13]); quad(lay, to);
   };
   return { draw, ahead, get ready() { return !!noise; } };
 })();

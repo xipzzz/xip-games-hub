@@ -127,7 +127,12 @@ const W = (() => {
     const away = Erosion.make(W.ren, far, coneH, { span: 6600, grid: big ? 385 : 289, res: big ? 2048 : 1024, size: 230, deep: 62, brown: true, baseN: 640 });
     near.meshes.forEach(o => { o.castShadow = o.receiveShadow = true; skin(o, near.pbr); }); away.meshes.forEach(o => skin(o, away.pbr)); add('landHigh', ...near.meshes, ...away.meshes);
     const m = new T.Matrix4(); for (const t of on.treesHigh) { for (let i = 0; i < t.count; i++) { t.getMatrixAt(i, m); const e = m.elements, y = near.heightAt(e[12], e[14]), sl = Math.hypot(near.heightAt(e[12] + 5, e[14]) - near.heightAt(e[12] - 5, e[14]), near.heightAt(e[12], e[14] + 5) - near.heightAt(e[12], e[14] - 5)) / 10; e[13] = sl > 1.6 || mts.some(q => coneH(q, e[12], e[14]) > q.h * .47) ? -60 : Math.max(-1, y - 1 - sl * 1.1); // none on cliffs or up on the bare rock
-      t.setMatrixAt(i, m); } t.instanceMatrix.needsUpdate = true; } // stand the trees on the new ground
+      t.setMatrixAt(i, m); } } // stand the trees on the new ground
+    on.treesHigh = on.treesHigh.flatMap(t => { // plant them in plots, so the ones behind you are not drawn
+      const plots = new Map(), col = new T.Color(); for (let i = 0; i < t.count; i++) { t.getMatrixAt(i, m); const e = m.elements; if (e[13] < -50) continue; const k = Math.floor(e[12] / 420) + ',' + Math.floor(e[14] / 420); plots.has(k) || plots.set(k, []); plots.get(k).push(i); }
+      scene.remove(t); const out = [...plots.values()].map(l => { const o = new T.InstancedMesh(t.geometry, t.material, l.length); l.forEach((i, j) => { t.getMatrixAt(i, m); o.setMatrixAt(j, m); t.getColorAt(i, col); o.setColorAt(j, col); }); o.castShadow = o.receiveShadow = true; o.visible = t.visible; o.computeBoundingSphere(); scene.add(o); return o; });
+      const s = skins.findIndex(q => q[0] === t); if (s >= 0) { const [, a, b] = skins[s]; skins.splice(s, 1, ...out.map(o => [o, a, b])); } t.dispose(); return out;
+    });
     on.landHigh.forEach(o => o.visible = level >= 3); dress();
   };
 
