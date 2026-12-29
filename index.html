@@ -9,6 +9,26 @@
   <meta name="theme-color" content="#ff8abf" />
   <title>Xip's Games</title>
   <link rel="stylesheet" href="styles.css" />
+  <style>
+    #puzzles .thumb { aspect-ratio: 5 / 4; }
+    #puzzles .thumb img { object-position: 50% 32%; }
+    #puzzles .play {
+      align-self: flex-start;
+      margin-top: 6px;
+      padding: 11px 24px;
+      border-radius: 999px;
+      background: #7139b9;
+      color: white;
+      font-weight: 800;
+    }
+    @media (min-width: 700px) {
+      #puzzles .card { flex-direction: row; align-items: center; }
+      #puzzles .thumb { width: clamp(220px, 26vw, 280px); aspect-ratio: 1; }
+      #puzzles .body { padding: 22px clamp(24px, 4vw, 48px); gap: 13px; }
+      #puzzles h3 { font-size: clamp(25px, 3vw, 34px); }
+      #puzzles .desc { font-size: 17px; }
+    }
+  </style>
 </head>
 <body>
   <div class="wrap">
@@ -21,6 +41,22 @@
       <p class="lede">All the kids’ games, in one place. Tap a card to play — even away from home.</p>
       <p class="wifi-note">A Home Wi-Fi link sits under each game, if you want the version running on the Mac Mini.</p>
     </header>
+
+    <section class="section" id="puzzles">
+      <h2>🧩 Puzzles</h2>
+      <a class="card" href="star-princess-puzzle/">
+        <div class="thumb"><img src="star-princess-puzzle/princess.webp" alt="Star Princess and her white bunny" /></div>
+        <div class="body">
+          <div class="meta">
+            <span class="builder codex">Codex</span>
+            <span class="status ok"><span class="dot"></span><span class="label">Online</span></span>
+          </div>
+          <h3>Star Princess Puzzle <span lang="zh-Hans">星星公主拼图</span></h3>
+          <p class="desc">Tap two pieces to swap them. Can you put the princess and her bunny back together?</p>
+          <span class="play">▶&nbsp; Play</span>
+        </div>
+      </a>
+    </section>
 
     <section class="section">
       <h2>🚗 Racing</h2>
