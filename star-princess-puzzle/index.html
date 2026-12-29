@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>星星公主拼图</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100svh;background:linear-gradient(#89d7ff,#ccf3ff 48%,#fff2da 83%);color:#523773;font-family:"Yuanti SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;display:grid;place-items:center;user-select:none;-webkit-user-select:none}
+#world{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+#world svg{width:100%;height:100%;display:block}
+main{display:grid;justify-items:center;padding:18px 0 23px;width:100%;gap:clamp(10px,2.2svh,24px);--size:min(91vw, max(240px,70svh),640px)}
+header{text-align:center}
+h1{display:flex;align-items:center;justify-content:center;font-size:clamp(30px,min(9vw,5.4svh),54px);line-height:1.35;letter-spacing:.045em;font-weight:1000;color:#e84589;margin:0;text-shadow:0 .09em white,0 .15em #9162b3;paint-order:stroke fill;-webkit-text-stroke:.15em white}
+h1 svg{width:1.15em;height:1.15em;transform:rotate(-14deg);filter:drop-shadow(0 3px #a873bb);margin-right:.14em}
+h1 span{color:#8552c3}
+p{font-size:clamp(17px,2.35svh,23px);font-weight:750;margin:clamp(7px,1.4svh,15px) 0 0;text-shadow:0 1px 1px #fff}
+.frame{position:relative;width:var(--size);aspect-ratio:1;padding:clamp(8px,1.35vw,13px);border-radius:6.3%;background:white;box-shadow:0 6px #dbbeee,0 9px #996ebb88,0 15px 42px #42669740;transition:transform .3s}
+#board{position:relative;width:100%;height:100%;isolation:isolate;touch-action:none;background:#fff;border-radius:4.3%;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:none;touch-action:manipulation;outline-offset:4px}
+button:focus-visible{outline:4px solid #6831b4}
+.tile{position:absolute;margin:0;padding:0;background-image:url(princess.webp);background-size:200% 200%;background-repeat:no-repeat;width:50%;height:50%;border:0;box-shadow:inset 0 0 0 2.5px #fff;border-radius:7%;transition:top .28s,left .28s,transform .18s,box-shadow .22s,border-radius .3s;touch-action:none}
+.tile:focus-visible{outline-offset:-7px}
+.tile.chosen{z-index:2;transform:scale(.954);box-shadow:inset 0 0 0 5px #ffe237,0 0 0 3px #f19b13,0 8px 20px #45324e66}
+.tile.chosen:after{content:"★";display:grid;place-items:center;position:absolute;right:5%;top:5%;border-radius:50%;background:#ffda42;border:3px solid white;color:#974a26;width:20%;aspect-ratio:1;font-size:calc(var(--size)*.064);box-shadow:0 2px 5px #692e4233}
+.tile.drag{z-index:5;transition:none;opacity:.92;pointer-events:none}
+.tile.over{box-shadow:inset 0 0 0 6px #ffd22e}
+.finished .tile{border-radius:0;box-shadow:none;cursor:default}
+#picture{position:absolute;inset:0;width:100%;height:100%;z-index:8;display:none;padding:0;background:url(princess.webp) center/cover}
+.peek #picture{display:block}
+nav{display:flex;gap:clamp(12px,3vw,24px);margin-top:6px}
+nav button{display:flex;align-items:center;justify-content:center;gap:.4em;border:3px solid #fff;border-radius:99px;font-size:clamp(17px,2.35svh,22px);font-weight:850;width:clamp(132px,39vw,185px);height:clamp(52px,7svh,66px);transition:transform .16s;background:linear-gradient(#fff,#f1e6ff);box-shadow:0 5px #b794d8,0 8px 12px #5d54862b;color:#684197}
+nav svg{width:1.3em;height:1.3em;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#again{background:linear-gradient(#ffeb84,#ffc439);color:#743e25;box-shadow:0 5px #e89731,0 8px 12px #8c5b3030}
+nav button:active{transform:translateY(4px)}
+@media(hover:hover){nav button:hover{transform:translateY(-2px)}.tile:not(.chosen):not(:disabled):hover{filter:brightness(1.06)}}
+#party{pointer-events:none;position:fixed;inset:0;overflow:hidden;z-index:10}
+i{position:absolute;top:-30px;animation:fall 2.4s ease-in forwards;font-style:normal}
+@keyframes fall{to{transform:translate(var(--drift),110svh) rotate(540deg)}}
+@media(max-height:510px) and (orientation:landscape){main{--size:min(52vw,85svh);grid-template-columns:55% 45%;grid-template-rows:auto auto;gap:0}.frame{grid-area:1/1/3/2}header{align-self:end}nav{align-self:start;margin-top:18px;flex-wrap:wrap;justify-content:center;gap:12px}h1{font-size:5vw}nav button{width:clamp(110px,19vw,150px);height:46px}p{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}#party{display:none}}
+</style>
+<div id="world" aria-hidden="true"></div>
+<main>
+<header><h1><svg viewBox="0 0 60 58"><g stroke="white" stroke-width="7" stroke-linejoin="round"><path id="c" d="M11 46 5 15 20 26 30 7 41 26 55 15 49 46Q30 52 11 46Z" fill="#ffd54a"/><use href="#c" stroke="#f0962b" stroke-width="2"/></g><path d="M12 39Q30 44 48 39" fill="none" stroke="#f39e35" stroke-width="3"/><path fill="#ff6293" d="m30 22 6 8-6 7-6-7z"/><g fill="#ffdf52" stroke="#fff" stroke-width="2"><circle cx="5" cy="14" r="4"/><circle cx="55" cy="14" r="4"/><circle cx="30" cy="6" r="5"/></g></svg>星星公主<span>拼图</span></h1>
+<p id="tip" role="status">点两块拼图，让它们换位置吧！</p></header>
+<div class="frame"><div id="board" aria-label="四块公主拼图"><button id="picture" aria-label="回到拼图"></button></div></div>
+<nav>
+<button id="see" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3.3"/></svg><span>看原图</span></button>
+<button id="again"><svg viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1 7M4 4v6h6"/></svg>再玩一次</button>
+</nav></main><div id="party" aria-hidden="true"></div>
+<script src="garden.js"></script>
+<script src="game.js"></script>
+</html>
