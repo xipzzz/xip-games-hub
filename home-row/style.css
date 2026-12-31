@@ -1,0 +1,5 @@
+:root{--gr:#0b6e4a;--gd:#054a33;--yl:#ffc93c}
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#1b4a72;color:#fff;font:700 16px/1.3 Figtree,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}#say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;z-index:4;text-align:center;background:var(--gr);transition:opacity .5s,visibility .5s}body:not([data-s=load]) #load{opacity:0;visibility:hidden}#load b{font:400 clamp(40px,9vmin,88px)/1 Bungee,"Arial Black",sans-serif}#load i{width:min(320px,70vw);height:12px;border-radius:6px;background:var(--gd);overflow:hidden}#lb{display:block;height:100%;background:var(--yl);transform-origin:0 50%;transform:scaleX(0);transition:transform .2s}
+#err{position:fixed;left:10px;bottom:10px;max-width:96vw;white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;background:rgba(120,0,0,.85);z-index:6;pointer-events:none}

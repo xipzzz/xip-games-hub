@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Home Row</title>
+<meta name="description" content="A 3D zombie typing game for your browser. Type the word before the zombies reach your keyboard.">
+<!-- The kind of play is inspired by the zombie world in Hot Keys by Guido Rosso. Name, art, words, sound and code are our own. Outside code: see licences.txt -->
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head>
+<body data-s="load">
+<canvas id="c" aria-hidden="true"></canvas><canvas id="ui" role="img" aria-label="Home Row, a zombie typing game"></canvas><p id="say" role="status"></p>
+<div id="load"><b>HOME ROW</b><span id="lm">Waking the neighbours</span><i><u id="lb"></u></i></div><pre id="err"></pre>
+<script type="module">import { boot } from './game.js'; boot();</script>
+</body></html>
