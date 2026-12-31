@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tankii — Claude · claude-opus-5-5</title>
+<title>Tankii: 15 Missions</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -84,7 +84,7 @@ button{font-family:inherit;cursor:pointer;touch-action:manipulation}
 </head>
 <body>
 <div id="probe"></div>
-<div id="badge">Claude · <b>claude-opus-5-5</b></div>
+<div id="badge">TANKii · <b>15 Missions</b></div>
 <div id="hud" class="hidden">
   <div id="hudL">
     <div class="pill" id="hMission">MISSION 1</div>
@@ -156,7 +156,7 @@ const blocksTank = c => c >= 1 && c <= 6;
 
 const PLAYER = { speed: 2.7, turn: 10, shellSpeed: 5.6, maxB: 1, maxShells: 5, fireCD: 0.2, maxMines: 2 };
 
-// Wii Tanks families
+// Tank families
 const TYPES = {
   brown:  { name: 'Brown',  color: '#a3713f', speed: 0,   move: 'static', shellSpeed: 4.4, rocket: false, maxB: 1, maxShells: 1, fireCD: 2.8, noise: 0.22, turret: 1.3, lead: 0,   bank: false, mines: 0, dodge: 0,   think: 0.5,  randomFire: 0.2 },
   grey:   { name: 'Grey',   color: '#8f969f', speed: 1.25, move: 'wander', shellSpeed: 4.8, rocket: false, maxB: 1, maxShells: 1, fireCD: 2.1, noise: 0.12, turret: 2.0, lead: 0.3, bank: false, mines: 0, dodge: 0.3, think: 0.4 },

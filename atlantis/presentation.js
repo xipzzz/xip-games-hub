@@ -409,7 +409,7 @@ export function createPresentation(api) {
             // Pull wall back faces a hair towards the camera while the cut is on so the ink section wins.
             // 2026-10-20: only down-facing back faces (the tie), and a constant depth step instead of fwidth, which at
             // grazing angles pulled back faces through the outer wall at every stacked-box seam (scratchy lines).
-            // 2026-11-22 (Grok v2): writing gl_FragDepth turns off the GPU's early depth test for every material, and
+            // 2026-11-22 (v2): writing gl_FragDepth turns off the GPU's early depth test for every material, and
             // these shaders stayed compiled after leaving the plan, so Orbit/Walk fell from ~40 to ~16 fps on an M1.
             // Only compile the depth nudge while the presentation is on (clipping on); leave() recompiles without it.
             ${depthNudge ? `gl_FragDepth = gl_FragCoord.z;

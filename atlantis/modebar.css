@@ -19,7 +19,7 @@
 /* Make room under the bar for the Presentation sheet title, and beside it for the Figma toolbar label. */
 #pres-sheet { top: 64px; }
 body.mode-figma .figma-toolbar { padding-left: 330px; }
-/* 2026-11-22 (Grok v2): touch + phone. Buttons were ~29 px tall (below the 44 px touch guideline) and on a phone
+/* 2026-11-22 (v2): touch + phone. Buttons were ~29 px tall (below the 44 px touch guideline) and on a phone
    the bar sat on top of the "00 / 12 rooms" counter and crowded the Exit button. */
 body.touch-ui #modebar button { min-height: 44px; padding: 0 12px; }
 @media (max-width: 720px) {

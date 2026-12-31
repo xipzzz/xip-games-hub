@@ -176,7 +176,7 @@ function floorTex() {
     while (y < S) {
       const L = pl * rr(0.7, 1.15), x = i * pw;
       const base = rr(0.9, 1.08), tone = rr(-5, 5);
-      const r = 94 * base + tone, gg = 80 * base + tone * 0.6, bb = 70 * base;   // Grok v2: warmer, lower-contrast planks like the video
+      const r = 94 * base + tone, gg = 80 * base + tone * 0.6, bb = 70 * base;   // v2: warmer, lower-contrast planks like the video
       g.fillStyle = `rgb(${r | 0},${gg | 0},${bb | 0})`; g.fillRect(x, y, pw, L);
       for (let k = 0; k < 22; k++) {             // grain streaks
         const gx = x + rnd() * pw, wv = rr(0.6, 2.4), lt = rnd() < 0.5;
@@ -293,7 +293,7 @@ function codeLines(g, x, y, w, h, lh, colors, dens = 1) {
   }
 }
 function ultrawideTex() {
-  // Grok v3: laid out from the video frame (S2): white door-symbol doc left, muted inspector, two plan images, right inspector, small dock
+  // v3: laid out from the video frame (S2): white door-symbol doc left, muted inspector, two plan images, right inspector, small dock
   const W2 = 2048, H2 = 860, [c, g] = cnv(W2, H2), X = f => f * W2, Y = f => f * H2;
   g.fillStyle = '#1d1d21'; g.fillRect(0, 0, W2, H2);
   g.fillStyle = '#2a2a2f'; g.fillRect(0, 0, W2, Y(0.035));
@@ -390,7 +390,7 @@ function keyboardTex(round = true) {
     g.fillStyle = '#283135'; g.beginPath(); g.roundRect(x, y, ww, h, r); g.fill();
     g.fillStyle = '#364044'; g.beginPath(); g.roundRect(x + 3, y + 2, ww - 6, h - 8, r); g.fill();
     if (round && w < 1.3) { g.fillStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.arc(x + ww / 2, y + h / 2 - 2, h * 0.28, 0, 7); g.fill(); }
-    // printed legends (Grok v2: from Codex's desk close-up)
+    // printed legends (v2: from a desk close-up)
     const L = 'ESC1234567890-=QWERTYUIOP[]ASDFGHJKL;ZXCVBNM,./789456123';
     g.fillStyle = 'rgba(200,208,205,.52)'; g.font = `600 ${Math.round(h * 0.38)}px Helvetica, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     if (w < 1.3) g.fillText(L[(kcount++) % L.length], x + ww / 2, y + h / 2 - 2);
@@ -504,7 +504,7 @@ function sofaTex() {     // soft mottling + creases of a fitted fabric cover
 }
 function skyTex() {
   const [c, g] = cnv(64, 256); const gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#e8f1fa'); gr.addColorStop(0.45, '#bcd5ec'); gr.addColorStop(1, '#93b8dc');   // Grok v2: bluer overcast sky as in the video
+  gr.addColorStop(0, '#e8f1fa'); gr.addColorStop(0.45, '#bcd5ec'); gr.addColorStop(1, '#93b8dc');   // v2: bluer overcast sky as in the video
   g.fillStyle = gr; g.fillRect(0, 0, 64, 256); return ctex(c);
 }
 
@@ -534,7 +534,7 @@ function texMesh(geo, map, x, y, z, ry = 0, opt = {}) {
   m.castShadow = !!opt.cast; m.receiveShadow = opt.receive !== false; (opt.parent || scene).add(m); return m;
 }
 
-// ---------------------------------------------------------------- interactive objects (Grok v4): pivot groups with their own batch
+// ---------------------------------------------------------------- interactive objects (v4): pivot groups with their own batch
 const IX = [];          // { name, label, root, tap(), update(dt) }
 let SKY = null, CLOCK = null, DOOR = null, ULTRA = null, PORTRAIT = null, LAPLID = null, IPADSCR = null;
 function ixGroup(name, x, y, z) { const g = new THREE.Group(); g.position.set(x, y, z); g.name = name; scene.add(g); return g; }
@@ -748,7 +748,7 @@ function bookPile(x, y, z, n, w = 0.26, dp = 0.2, tilt = 0) {
     for (let i = 0; i < pa.count; i++) { const px = pa.getX(i), py = pa.getY(i), pz = pa.getZ(i), k = 1 + 0.16 * Math.sin(px * 7.1 + py * 3.3) * Math.cos(pz * 6.3 - py * 5.2) + 0.07 * Math.sin(px * 19 + pz * 23 + py * 13); pa.setXYZ(i, pa.getX(i) * k, pa.getY(i) * k, pa.getZ(i) * k); }
     g.computeVertexNormals();
     B.gloss.add(g, mat(x0 + 0.79, L.b4 + 0.1, 0.2, 0, 0.3, 0.05, 0.13, 0.1, 0.085), 0xc0101a);
-    B.gloss.add(g, mat(x0 + 0.84, L.b4 + 0.2, 0.19, 0.4, 1.1, 0.3, 0.08, 0.09, 0.06), 0xd5141f);   // Grok v3: lumpier gathered top
+    B.gloss.add(g, mat(x0 + 0.84, L.b4 + 0.2, 0.19, 0.4, 1.1, 0.3, 0.08, 0.09, 0.06), 0xd5141f);   // v3: lumpier gathered top
     B.glass.add(g, mat(x0 + 0.9, L.b4 + 0.12, 0.24, 0.2, 0.5, 0.1, 0.06, 0.1, 0.05), 0xffffff);      // clear cellophane bag
     for (let i = 0; i < 5; i++) B.gloss.add(g, mat(x0 + 0.76 + i * 0.018 + rr(-.01, .01), L.b4 + 0.19 + rr(0, .05), 0.2 + rr(-.03, .03), rr(0, 3), rr(0, 3), 0, rr(.025, .04), rr(.04, .06), rr(.025, .04)), i % 2 ? 0xd8202a : 0xb00c16);
     bc(B.semi, x0 + 0.86, L.b4 + 0.12, 0.27, 0.04, 0.05, 0.02, 0xffffff, 0.3);   // gift tag
@@ -774,7 +774,7 @@ function bookPile(x, y, z, n, w = 0.26, dp = 0.2, tilt = 0) {
   rbox(B.matte, x0 + 1.15, L.b3 + 0.05, 0.22, 0.08, 0.1, 0.08, 0.02, 0xf6f6f2);
   rbox(B.matte, x0 + 1.3, L.b3 + 0.03, 0.22, 0.1, 0.06, 0.1, 0.01, 0xd84c6a);
   bx(B.matte, x0 + 1.42, x0 + 1.62, L.b3, L.b3 + 0.04, 0.1, 0.32, 0x2f6bd6);
-  // Grok v3 clutter (from the video): tissue/paper scraps, small tubs, toys, sticky notes, cards leaning
+  // v3 clutter (from the video): tissue/paper scraps, small tubs, toys, sticky notes, cards leaning
   for (let i = 0; i < 14; i++) {
     const cx = x0 + rr(0.05, 1.8), row = pick([L.b3, L.b4, L.b2]);
     if (cx > x0 + 1.86) continue;
@@ -1257,7 +1257,7 @@ const grade = new ShaderPass({
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig; uniform float uT; uniform float uWarm; uniform float uCool; uniform float uEV; uniform float uSh; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uT) * 43758.5453); }
-    void main(){ vec4 c=texture2D(tDiffuse,vUv); vec2 px=1.0/vec2(textureSize(tDiffuse,0)); vec3 nb=(texture2D(tDiffuse,vUv+vec2(px.x,0.)).rgb+texture2D(tDiffuse,vUv-vec2(px.x,0.)).rgb+texture2D(tDiffuse,vUv+vec2(0.,px.y)).rgb+texture2D(tDiffuse,vUv-vec2(0.,px.y)).rgb)*0.25; vec3 col=mix(c.rgb,nb,0.42);   // phone-video softness (Grok v2)
+    void main(){ vec4 c=texture2D(tDiffuse,vUv); vec2 px=1.0/vec2(textureSize(tDiffuse,0)); vec3 nb=(texture2D(tDiffuse,vUv+vec2(px.x,0.)).rgb+texture2D(tDiffuse,vUv-vec2(px.x,0.)).rgb+texture2D(tDiffuse,vUv+vec2(0.,px.y)).rgb+texture2D(tDiffuse,vUv-vec2(0.,px.y)).rgb)*0.25; vec3 col=mix(c.rgb,nb,0.42);   // phone-video softness (v2)
       col *= uEV; col -= max(col - 0.6, 0.0) * uSh;   // v5: phone auto-exposure per view + compressed video highlights (matched to video percentiles)
       col = col*vec3(1.015,1.0,0.985);
       col *= mix(vec3(1.0), vec3(1.10, 0.96, 0.80), uWarm); col *= mix(vec3(1.0), vec3(0.86, 0.92, 1.08), uCool);   // v4 light modes
@@ -1277,7 +1277,7 @@ const SHOTS = {
   S1: { t: 0.2, p: [1.54, 1.422, 2.774], yaw: 0.9, pitch: -5, roll: -1.9 },
   S2: { t: 2.6, p: [1.834, 1.207, 2.019], yaw: 79.0, pitch: -4.6, roll: 1.0 },
   S3: { t: 3.8, p: [1.90, 1.17, 1.98], yaw: 135, pitch: -5.7, roll: 3.1 },
-  S4: { t: 5.6, p: [0.948, 0.845, 1.501], yaw: 201.9, pitch: 0.4, roll: -3.5 },   // Grok v3: less window lean, sofa line kept
+  S4: { t: 5.6, p: [0.948, 0.845, 1.501], yaw: 201.9, pitch: 0.4, roll: -3.5 },   // v3: less window lean, sofa line kept
   S5: { t: 8.0, p: [1.454, 1.109, 2.211], yaw: 332.4, pitch: -9, roll: -0.9 },
 };
 if (SHOT && SHOTS[SHOT]) for (const k of ['yaw', 'pitch', 'roll']) if (Q.get(k) !== null) SHOTS[SHOT][k] = +Q.get(k);   // tuning override
@@ -1367,7 +1367,7 @@ el.addEventListener('pointerup', e => {
 });
 el.addEventListener('pointerleave', () => { hover = null; });
 
-// ---------------------------------------------------------------- Grok v4: tap-to-play objects, hover/tap highlight, light modes
+// ---------------------------------------------------------------- v4: tap-to-play objects, hover/tap highlight, light modes
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const anims = [];
 let anim = function (dur, fn, done) { anims.push({ t: 0, dur, fn, done }); }

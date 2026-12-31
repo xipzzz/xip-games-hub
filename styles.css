@@ -7,10 +7,10 @@
   --muted: #5c4a6e;
   --card: #ffffffee;
   --shadow: 0 10px 28px rgba(70, 30, 90, 0.12);
-  --claude: #e07a2f;
-  --codex: #1f9d73;
-  --grok: #6b4dff;
-  --ipad: #d4488a;
+  --orange: #e07a2f;
+  --green: #1f9d73;
+  --purple: #6b4dff;
+  --pink: #d4488a;
   --ok: #19b35a;
   --down: #d24b4b;
   --wait: #c9a227;
@@ -170,7 +170,7 @@ h1 span { color: #ff4f8b; }
   gap: 8px;
 }
 
-.builder {
+.tag {
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -181,10 +181,10 @@ h1 span { color: #ff4f8b; }
   background: #888;
 }
 
-.builder.claude { background: var(--claude); }
-.builder.codex { background: var(--codex); }
-.builder.grok { background: var(--grok); }
-.builder.ipad { background: var(--ipad); }
+.tag.orange { background: var(--orange); }
+.tag.green { background: var(--green); }
+.tag.purple { background: var(--purple); }
+.tag.pink { background: var(--pink); }
 
 .status {
   display: inline-flex;
@@ -239,7 +239,8 @@ footer {
   min-height: 100%;
 }
 
-.card-wrap .card { flex: 1; }
+/* min-height: 0 undoes .card's 100%, which pushed the Home Wi-Fi button out of the wrap */
+.card-wrap .card { flex: 1; min-height: 0; }
 
 .lan-link {
   display: block;
@@ -261,13 +262,13 @@ footer {
   box-shadow: 0 8px 20px rgba(70, 30, 90, 0.16);
 }
 
-/* Snake Clash — Xip's pick badge (Claude) */
+/* Snake Clash — Xip's pick badge */
 .pick-badge {
   position: absolute;
   top: 10px;
   left: 10px;
   z-index: 2;
-  background: var(--claude);
+  background: var(--orange);
   color: #fff;
   font-weight: 800;
   font-size: 13px;
@@ -278,7 +279,7 @@ footer {
   pointer-events: none;
 }
 .card.picked {
-  border-color: var(--claude);
+  border-color: var(--orange);
   box-shadow: 0 12px 32px rgba(224, 122, 47, 0.22);
 }
 .card-wrap.featured { max-width: 560px; }

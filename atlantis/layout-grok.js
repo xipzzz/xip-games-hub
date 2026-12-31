@@ -1,4 +1,4 @@
-// Grok proposal: a 5th living-room layout built from real IKEA Malaysia products (ikea.com/my, checked 2026-10-10).
+// Yellow sofa proposal: a 5th living-room layout built from real IKEA Malaysia products (ikea.com/my, checked 2026-10-10).
 // Same API shape as lounge-proposal.js: build*() returns a THREE.Group placed in the same lounge strip coordinates.
 // Wall colour is never touched; the existing floor tiles are kept (IKEA MY sells no indoor floor tiles).
 import * as THREE from 'three';
@@ -55,7 +55,7 @@ export function buildGrokProposal() {
   rug(piece(g, 'Rug', 3450, 16700));
   table(piece(g, 'CoffeeTable', 3450, 16450));      // ~45 cm knee gap to sofa front; ≥90 cm walkways either end
   lamp(piece(g, 'FloorLamp', 2150, 17850));
-  g.userData.description = 'Grok proposal · SÖDERHAMN 198×99 sofa, ÖRTRÄSK 110×68 table, LOHALS 200×300 rug';
+  g.userData.description = 'Yellow sofa proposal · SÖDERHAMN 198×99 sofa, ÖRTRÄSK 110×68 table, LOHALS 200×300 rug';
   return g;
 }
 let legendEl = null;
@@ -64,7 +64,7 @@ export function showGrokLegend(on, parent = document.body) {
     legendEl = document.createElement('aside'); legendEl.id = 'grok-legend';
     legendEl.style.cssText = 'position:absolute;z-index:15;left:12px;bottom:12px;max-width:340px;padding:10px 12px;background:#fffdf8ee;border-radius:10px;font:11px/1.5 system-ui,sans-serif;color:#2c2c28;box-shadow:0 2px 10px #0002';
     const total = GROK_PRODUCTS.reduce((a, p) => a + p.price * (p.qty || 1), 0);
-    legendEl.innerHTML = '<b>Grok proposal · IKEA Malaysia</b><br>' + GROK_PRODUCTS.map(p =>
+    legendEl.innerHTML = '<b>Yellow sofa proposal · IKEA Malaysia</b><br>' + GROK_PRODUCTS.map(p =>
       `<a href="${p.url}" target="_blank" rel="noopener" style="color:inherit">${p.name}</a> — ${p.size} — RM${p.price}${p.qty ? ' each' : ''}`).join('<br>') +
       `<br><b>Total ≈ RM${total}</b> <span style="color:#777">(prices ikea.com/my, 2026-10-10; walls & floor unchanged)</span>`;
     parent.appendChild(legendEl);

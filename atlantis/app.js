@@ -11,7 +11,7 @@ import { makeExteriorPanorama } from './exterior-view.js?v=step3-4'; // Step 3: 
 import { createWindowLights, createAOComposer } from './lighting.js?v=outline-1'; // Step 4: daylight + soft corner shading
 import { createOutdoorWorld } from './outdoor-world.js?v=fix-2'; // Phase 2: real 3D world outside
 import { createWeather } from './weather.js?v=en-1'; // Phase 2: weather panel
-import { createPresentation } from './presentation.js?v=14-grokv2';
+import { createPresentation } from './presentation.js?v=15';
 
 /** Blender Z-up meters → Three.js Y-up (matches glTF export_yup). */
 function bz(x, y, z) {
@@ -177,7 +177,7 @@ const panelParam = params.get('panel');
 let noPerspective = !shot || shot === 'fit';
 
 let walkDragFallback=false,dragLook=null;
-// Counter-Strike-style free look for browsers that block pointer lock (e.g. the Claude app's browser pane):
+// Counter-Strike-style free look for browsers that block pointer lock (e.g. an app's built-in browser pane):
 // plain mouse movement turns the view, the cursor is hidden, and holding it near an edge keeps turning.
 // 'armed' waits until the mouse pauses inside the view, so the movement from the Walk button into the scene doesn't swing the camera.
 const freeLook={x:0,y:0,inside:false,armed:false,lastMove:0};
@@ -196,7 +196,7 @@ const clock = new THREE.Clock();
 // Step 4: soft corner shading (ambient occlusion) for the two 3D cameras. Top plan stays plain.
 const aoOrbit = createAOComposer(renderer, scene, camera, host.clientWidth, Math.max(host.clientHeight, 1));
 const aoWalk = createAOComposer(renderer, scene, walkCam, host.clientWidth, Math.max(host.clientHeight, 1));
-// 2026-11-22 (Grok v2): adaptive quality. GTAO + bloom + 4x MSAA at retina resolution dropped to ~7-12 fps on
+// 2026-11-22 (v2): adaptive quality. GTAO + bloom + 4x MSAA at retina resolution dropped to ~7-12 fps on
 // iPad / laptop GPUs. Every 1.5 s we look at the real frame rate and step the render resolution (and AO samples)
 // down when it is slow, and back up when there is headroom. ?quality=high pins full resolution.
 const quality = (() => {
@@ -217,7 +217,7 @@ const quality = (() => {
   return api;
 })();
 window.__atlantisQuality = quality;
-// 2026-11-22 (Grok v2): doll-house stage. From above (3D / Orbit) the flat had nothing under it and floated in a flat
+// 2026-11-22 (v2): doll-house stage. From above (3D / Orbit) the flat had nothing under it and floated in a flat
 // grey void. Now: a soft sky-to-paper gradient behind it and a soft contact shadow under the unit.
 const stage = (() => {
   const bgCanvas = document.createElement('canvas'); bgCanvas.width = 4; bgCanvas.height = 512;
@@ -449,7 +449,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF' && !e.repeat) setMode('walk');
   if (e.code === 'KeyG' && !e.repeat) setMode('figma');
 });
-// 2026-10-10: Cmd+1..5 (Ctrl+1..5 on Windows / Linux) = living room layout: Existing · Option two · Warm Nordic · IKEA · Grok.
+// 2026-10-10: Cmd+1..5 (Ctrl+1..5 on Windows / Linux) = living room layout: Existing · Option two · Warm Nordic · IKEA · Yellow sofa.
 // Capture phase, so it also works while a Settings dropdown has focus; preventDefault stops the browser's tab switch.
 const LAYOUT_KEYS = { Digit1: 'assisting', Digit2: 'option2', Digit3: 'proposal', Digit4: 'ikea', Digit5: 'grok' };
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -524,7 +524,7 @@ function furnitureHit(ray){
 }
 // ---- Hover price tag (Xip 2026-10-10): only the item under the crosshair / mouse, never a full list ----
 // Prices: existing furniture checked on the Malaysian sites 2026-10-10 (docs/atlantis-existing-furniture-prices.md);
-// Grok and IKEA proposals read their own product data. No checked price = no tag.
+// Yellow sofa and IKEA proposals read their own product data. No checked price = no tag.
 const IKEA_MY='https://www.ikea.com/my/en/p/';
 const PRICE_INFO={
   Lounge_Sofa_Charcoal_NYHAMN:{name:'IKEA NYHAMN 3-seat sofa-bed',size:'200 × 97 × 90 cm · bed 140 × 200',price:1295},
@@ -1282,9 +1282,9 @@ function syncProposalVisibility() {
   proposal.group.visible = layout.current === 'proposal' && layerVisibility.furniture !== false;
   if (layout.current === 'proposal') for (const s of proposal.saved || []) s.o.visible = false;
 }
-// ---- Grok proposal (layout-grok.js): real IKEA MY products + own legend ----
+// ---- Yellow sofa proposal (layout-grok.js): real IKEA MY products + own legend ----
 const grok = { module: null, group: null, saved: null };
-const GROK_MODULE = './layout-grok.js?v=1';
+const GROK_MODULE = './layout-grok.js?v=2';
 async function enterGrok() {
   grok.module ||= await import(GROK_MODULE);
   if (!grok.group) { grok.group = grok.module.buildGrokProposal(); root.add(grok.group); }
@@ -2015,7 +2015,7 @@ function buildSidePanel() {
     releaseLook(); sync();
   });
   const furnitureSection = group('Furniture');
-  field(furnitureSection, 'setting-layout', 'Living room layout', [['assisting','Existing'],['option2','Option two'],['proposal','Warm Nordic · Proposal'],['ikea','IKEA proposal'],['grok','Grok proposal']], value => { releaseLook(); setLayout(value); });
+  field(furnitureSection, 'setting-layout', 'Living room layout', [['assisting','Existing'],['option2','Option two'],['proposal','Warm Nordic · Proposal'],['ikea','IKEA proposal'],['grok','Yellow sofa proposal']], value => { releaseLook(); setLayout(value); });
   furnitureSection.append(proposalStatus, proposalPanel);
   const environmentSection = group('Light & weather');
   if (weather) environmentSection.append(weather.panel);
@@ -2050,7 +2050,7 @@ function buildSidePanel() {
     if (focus) (hidden ? toggle : close).focus();
     if (remember) try { localStorage.setItem('atlantis-panel-hidden', hidden ? '1' : '0'); } catch (_) {}
   };
-  // 2026-11-22 (Grok v2): on a phone the panel covered the whole view on first open; start it closed there.
+  // 2026-11-22 (v2): on a phone the panel covered the whole view on first open; start it closed there.
   let hidden = innerWidth < 760; try { const saved = localStorage.getItem('atlantis-panel-hidden'); if (saved !== null) hidden = saved === '1'; } catch (_) {}
   // The URL choice is for this visit only; it does not overwrite the remembered choice.
   if (panelParam === 'hidden' || panelParam === '0') hidden = true; else if (panelParam === 'shown' || panelParam === '1') hidden = false;

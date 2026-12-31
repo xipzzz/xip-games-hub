@@ -3,8 +3,8 @@
   "D": 3.6,
   "W": 3.3,
   "H": 2.86,
-  "source": "Codex room_codex.blend via final/codex_relink.json after",
-  "asset_credit": "Codex library",
+  "source": "room.blend via final relink list",
+  "asset_credit": "Room library",
   "instances": [
     {
       "name": "LIB_ipad_11_a16__ipad",

@@ -84,8 +84,8 @@ body:not(.panel-hidden) #crosshair { left: calc((100% - 340px) / 2); }
   #panel-toggle { top: 16px; right: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { #side-panel { transition: none; } }
-/* 2026-11-22 (Grok v2): the panel's 20px backdrop blur re-blurred the live 3D canvas every frame (~5 fps on an M1)
+/* 2026-11-22 (v2): the panel's 20px backdrop blur re-blurred the live 3D canvas every frame (~5 fps on an M1)
    while the panel is almost opaque anyway. Solid paper instead. */
 #side-panel { background: #f3f2ec; backdrop-filter: none; -webkit-backdrop-filter: none; }
-/* 2026-11-22 (Grok v2): on a phone the mode bar fills the top row, so the Settings button sits under it. */
+/* 2026-11-22 (v2): on a phone the mode bar fills the top row, so the Settings button sits under it. */
 @media (max-width: 560px) { #side-panel { top: calc(60px + env(safe-area-inset-top, 0px)); } #panel-toggle { top: calc(60px + env(safe-area-inset-top, 0px)); right: 10px; padding: 10px 14px; } }

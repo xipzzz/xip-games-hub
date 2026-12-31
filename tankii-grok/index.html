@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Tankii — Grok · Grok Bot</title>
+<title>Tankii: Mine Field</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#1d140e;font-family:"Avenir Next","Trebuchet MS",system-ui,sans-serif;touch-action:none;overscroll-behavior:none}
@@ -50,7 +50,7 @@ body.landscape.touch #tHint div{width:90px;height:90px}
 <body>
 <div id="layer"></div>
 <div id="hudL" class="hud"><b id="hMission">MISSION 1</b><br><span id="hLives">Lives ×3</span> · <span id="hEnemy">Enemy ×1</span></div>
-<div id="badge" class="hud">Grok · Grok Bot</div>
+<div id="badge" class="hud">Mine Field</div>
 <div id="btns"><div class="ib" id="bPause" title="Pause (P)">❚❚</div><div class="ib" id="bMute" title="Mute (M)">🔊</div></div>
 <div id="banner"><div class="parch"><h1 id="bnT">MISSION 1</h1><p id="bnS">Enemy tanks: 1</p></div></div>
 <div id="joyL"><i></i></div><div id="joyR"><i></i></div>
@@ -62,7 +62,7 @@ body.landscape.touch #tHint div{width:90px;height:90px}
   <button class="btn" id="bPlay">▶ PLAY · MISSION 1</button>
   <button class="btn alt" id="bCont" style="display:none">CONTINUE</button>
   <div class="help" id="helpTxt">Desktop: WASD / arrows move · mouse aim · click fire · Space / right-click mine · P pause<br>Phone: left thumb moves · right thumb drags to aim, release to fire (tap to shoot at a spot) · 💣 mine</div>
-  <div class="help">12 missions · 4 biomes · 8 enemy tank families · <b>Grok · Grok Bot</b> build</div>
+  <div class="help">12 missions · 4 biomes · 8 enemy tank families</div>
 </div></div>
 <div class="ov" id="ovPause"><div class="card parch"><div class="logo" style="font-size:40px">PAUSED</div><button class="btn" id="bResume">RESUME</button><button class="btn alt" id="bQuit">QUIT TO TITLE</button></div></div>
 <div class="ov" id="ovEnd"><div class="card parch">
@@ -74,14 +74,14 @@ body.landscape.touch #tHint div{width:90px;height:90px}
 </div></div>
 <script type="module">
 import * as THREE from 'three';
-const LABEL='Grok · Grok Bot';
+const LABEL='Mine Field';
 const Q=new URLSearchParams(location.search);
 const GOD=Q.get('god')==='1', BOT=Q.get('bot')==='1', AUTO=Q.get('autostart')==='1';
 let TOUCH=matchMedia('(pointer:coarse)').matches;
 if(TOUCH)document.body.classList.add('touch');
 const $=id=>document.getElementById(id);
 
-// ---------------- enemy families (Wii Tanks style) ----------------
+// ---------------- enemy families ----------------
 const TYPES={
  P:{name:'Player',color:0x2f7bff,top:0x8fc0ff,speed:2.5,shells:5,cd:.18,ss:4.6,bounce:1,mines:2,turn:9},
  b:{name:'Brown',color:0x9a6a3a,top:0xc89a64,speed:0,shells:1,cd:3.2,ss:3.0,bounce:1,turn:1.0,wander:true},

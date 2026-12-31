@@ -15,19 +15,19 @@ This repository holds the hub and a production build of every game. It does not 
 
 | Game | Version | Pages | Home Wi-Fi |
 | --- | --- | --- | --- |
-| Cute Car Dash | Claude | [car-dash](https://xipzzz.github.io/xip-games-hub/car-dash/) | http://192.168.50.122:5190/ |
-| Lane Party | Grok | [lane-party](https://xipzzz.github.io/xip-games-hub/lane-party/) | http://192.168.50.122:5191/ |
-| Lane Party (iPad) | iPad play build | [lane-party-ipad](https://xipzzz.github.io/xip-games-hub/lane-party-ipad/) | http://192.168.50.122:5192/ |
+| Cute Car Dash | 3D car | [Play](https://xipzzz.github.io/xip-games-hub/car-dash/) | http://192.168.50.122:5190/ |
+| Lane Party | First version | [Play](https://xipzzz.github.io/xip-games-hub/lane-party/) | http://192.168.50.122:5191/ |
+| Lane Party (iPad) | iPad play build | [Play](https://xipzzz.github.io/xip-games-hub/lane-party-ipad/) | http://192.168.50.122:5192/ |
 
 Cute Car Dash is a 3D highway runner: grab stars, transform (including into a UFO), and reach checkpoints before time runs out.
 
-Lane Party is a related transforming-highway game (auto-drive, steer, coins and portals). The iPad play folder is a later build of the same game, tuned for iPad. No Codex source folder for this car game was found on the Mini.
+Lane Party is a related transforming-highway game (auto-drive, steer, coins and portals). The iPad play folder is a later build of the same game, tuned for iPad.
 
 ### Wavetop · plane race
 
 | Game | Version | Pages | Home Wi-Fi |
 | --- | --- | --- | --- |
-| Wavetop | Claude | [wavetop](https://xipzzz.github.io/xip-games-hub/wavetop/) | not on the Mini yet |
+| Wavetop | 3D race | [Play](https://xipzzz.github.io/xip-games-hub/wavetop/) | not on the Mini yet |
 
 A 3D plane race over the sea: three laps, five rivals, and flying low is faster. Tap the six blocks to raise the graphics, from flat shapes to clouds, a mirror sea and motion blur. Plain JavaScript with [three.js](https://threejs.org) (MIT), no build step.
 
@@ -35,9 +35,9 @@ A 3D plane race over the sea: three laps, five rivals, and flying low is faster.
 
 | Game | Version | Pages | Home Wi-Fi |
 | --- | --- | --- | --- |
-| Ice Cream Sort | Claude | [icecream-claude](https://xipzzz.github.io/xip-games-hub/icecream-claude/) | http://192.168.50.122:5301/ |
-| Little Scoop · Ice Cream Sort | Codex | [icecream-codex](https://xipzzz.github.io/xip-games-hub/icecream-codex/) | http://192.168.50.122:5302/ |
-| Ice Cream Sort | Grok | [icecream-grok](https://xipzzz.github.io/xip-games-hub/icecream-grok/) | http://192.168.50.122:5303/ |
+| Ice Cream Sort: Cherry Top | Version 1 | [Play](https://xipzzz.github.io/xip-games-hub/icecream-claude/) | http://192.168.50.122:5301/ |
+| Little Scoop · Ice Cream Sort | Version 2 | [Play](https://xipzzz.github.io/xip-games-hub/icecream-codex/) | http://192.168.50.122:5302/ |
+| Ice Cream Sort: Perfect Cone | Version 3 | [Play](https://xipzzz.github.io/xip-games-hub/icecream-grok/) | http://192.168.50.122:5303/ |
 
 A kids’ color-sort puzzle: stack scoops of the same flavor. About 50 levels, with patterns as well as colors so color-blind kids can tell flavors apart.
 
@@ -45,39 +45,39 @@ A kids’ color-sort puzzle: stack scoops of the same flavor. About 50 levels, w
 
 | Game | Version | Pages | Home Wi-Fi |
 | --- | --- | --- | --- |
-| Tap-Tap Tunes | Claude | [piano-claude](https://xipzzz.github.io/xip-games-hub/piano-claude/) | http://192.168.50.122:5306/ |
-| Little Key Cloud | Codex | [piano-codex](https://xipzzz.github.io/xip-games-hub/piano-codex/) | http://192.168.50.122:5305/ |
-| Piano Tiles Kids | Grok | [piano-grok](https://xipzzz.github.io/xip-games-hub/piano-grok/) | http://192.168.50.122:5304/ |
+| Tap-Tap Tunes | Version 1 | [Play](https://xipzzz.github.io/xip-games-hub/piano-claude/) | http://192.168.50.122:5306/ |
+| Little Key Cloud | Version 2 | [Play](https://xipzzz.github.io/xip-games-hub/piano-codex/) | http://192.168.50.122:5305/ |
+| Piano Tiles Kids | Version 3 | [Play](https://xipzzz.github.io/xip-games-hub/piano-grok/) | http://192.168.50.122:5304/ |
 
 Tap the falling tiles to play 10 kid-friendly, public-domain nursery songs (Twinkle Twinkle, Happy Birthday, Jingle Bells, and more). Easy mode never really “loses”: the song waits for the missed tile. Keyboard: A S D F for the four lanes.
 
-### Island Builders (simple Catan)
+### Island Builders
 
-A simplified island-building board game for about age 6 (no Catan name or art). Build roads and houses, and collect stars.
+A simplified island-building board game for about age 6. Build roads and houses, and collect stars.
 
 | Game | Version | Pages | Home Wi-Fi |
 | --- | --- | --- | --- |
-| Sunny Isle | Claude | [island-claude](https://xipzzz.github.io/xip-games-hub/island-claude/) | http://192.168.50.122:5309/ |
-| Island Builders | Codex | [island-codex](https://xipzzz.github.io/xip-games-hub/island-codex/) | http://192.168.50.122:5308/ |
-| Island Builders | Grok | [island-grok](https://xipzzz.github.io/xip-games-hub/island-grok/) | http://192.168.50.122:5307/ |
+| Sunny Isle | Version 1 | [Play](https://xipzzz.github.io/xip-games-hub/island-claude/) | http://192.168.50.122:5309/ |
+| Island Builders: Tiny Island | Version 2 | [Play](https://xipzzz.github.io/xip-games-hub/island-codex/) | http://192.168.50.122:5308/ |
+| Island Builders: Blue Sea | Version 3 | [Play](https://xipzzz.github.io/xip-games-hub/island-grok/) | http://192.168.50.122:5307/ |
 
 ### Atlantis 13th Floor
 
-A walkable 3D model of the Atlantis 13th-floor unit, made with Grok.
+A walkable 3D model of the Atlantis 13th-floor unit.
 
 | Game | Version | Pages | Home Wi-Fi |
 | --- | --- | --- | --- |
-| Atlantis 13th Floor | Grok · Grok Bot | [atlantis](https://xipzzz.github.io/xip-games-hub/atlantis/) | http://192.168.50.122:8766/ |
+| Atlantis 13th Floor | 3D walk | [Play](https://xipzzz.github.io/xip-games-hub/atlantis/) | http://192.168.50.122:8766/ |
 
 ### Feeling Free · cycling
 
-A 3D cycling scene with a person riding a bike (X-post recreation).
+A 3D cycling scene with a person riding a bike.
 
 | Game | Version | Pages | Home Wi-Fi |
 | --- | --- | --- | --- |
-| Feeling Free | Claude Code · claude-opus-5-5 | [feeling-free-claude](https://xipzzz.github.io/xip-games-hub/feeling-free-claude/) | http://192.168.50.122:5318/ |
-| Feeling Free | Codex · gpt-6.1-sol | [feeling-free-codex](https://xipzzz.github.io/xip-games-hub/feeling-free-codex/) | http://192.168.50.122:5317/ |
-| Feeling Free | Grok · Grok Bot | [feeling-free-grok](https://xipzzz.github.io/xip-games-hub/feeling-free-grok/) | http://192.168.50.122:5316/ |
+| Feeling Free: Open Field | Version 1 | [Play](https://xipzzz.github.io/xip-games-hub/feeling-free-claude/) | http://192.168.50.122:5318/ |
+| Feeling Free: Castle Wall | Version 2 | [Play](https://xipzzz.github.io/xip-games-hub/feeling-free-codex/) | http://192.168.50.122:5317/ |
+| Feeling Free: White City | Version 3 | [Play](https://xipzzz.github.io/xip-games-hub/feeling-free-grok/) | http://192.168.50.122:5316/ |
 
 ## How the hub is served at home
 

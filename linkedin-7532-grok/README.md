@@ -1,8 +1,7 @@
-# Tideworks — Grok · Grok Bot (v4)
+# Tideworks (v4)
 
 A playable homage to Meng To's three.js driving game **Tideworks**.
 Single `index.html` plus a small `tex/` folder of Poly Haven CC0 asphalt maps.
-Label: **Grok · Grok Bot**.
 
 This is an original recreation. It does not include Meng To's game source
 or his Tripo character meshes.

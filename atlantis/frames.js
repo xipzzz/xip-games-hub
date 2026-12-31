@@ -124,7 +124,7 @@ export function createFrames(root) {
       addSlot(s.id, { pos: api.wallPoint(s.x_cm, s.y_cm), theta, label: s.label, scheme: 'featurewall', art: s.art, mount: s.mount, orient: s.orient, focus_y: s.focus_y });
       return set(s.id, s.product);
     }));
-    // The proposal / ikea / grok layouts hang their own two-print 'Proposal_Gallery' on this wall. Only while this
+    // The proposal / ikea / yellow sofa layouts hang their own two-print 'Proposal_Gallery' on this wall. Only while this
     // scheme is asked for, hide it so the salon does not overlap it (the layouts themselves are untouched).
     const hideClash = () => root.traverse((o) => { if (o.name === 'Proposal_Gallery') o.visible = false; });
     hideClash(); setTimeout(hideClash, 3000);
