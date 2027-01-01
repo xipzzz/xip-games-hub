@@ -1,4 +1,4 @@
-# Xip's Games
+# Enxi's Games
 
 A kid-friendly homepage for games built on the Mac Mini.
 
