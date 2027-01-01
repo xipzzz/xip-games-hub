@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Final Call</title>
+<meta name="description" content="A 3D robot shooter for your browser. Play as Kit Seven and stop a giant robot in an old train station.">
+<meta property="og:title" content="Final Call"><meta property="og:description" content="Play as Kit Seven and stop a giant robot in an old train station."><meta property="og:image" content="https://xipzzz.github.io/xip-games-hub/final-call/cover.jpg">
+<!-- Outside code and models: see licences.txt -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="loading">
+<main id="stage" tabindex="-1">
+  <canvas id="c" aria-label="Final Call, a 3D robot shooting game"></canvas>
+  <div id="hud" aria-hidden="true">
+    <div id="boss"><div class="sig"><i></i><i></i><i></i></div><div class="bw"><span id="bname">Shunter 04</span><div class="bar"><b id="bhp"></b><u id="blag"></u><s style="left:33.3%"></s><s style="left:66.6%"></s></div></div></div>
+    <p id="tip" role="status"></p>
+    <div id="cross"><i></i><i></i><i></i><i></i><em></em><b></b></div>
+    <div id="me"><span>Health</span><div class="bar"><b id="hp"></b></div></div>
+    <div id="mark" hidden><i></i><span></span></div>
+    <div id="skills"><div id="kSword" class="on"><kbd>Q</kbd><span>Sword</span><b></b></div><div id="kDash"><kbd>Shift</kbd><span>Dash</span><b></b></div><div id="kFly"><kbd>F</kbd><span>Fly</span><b></b></div></div>
+    <div id="gunbox"><div id="ammo">32</div><div id="pow"><b></b><span>Big shot</span></div></div>
+    <div id="dirs"></div>
+  </div>
+  <div id="touch" hidden>
+    <div id="stick"><u></u></div>
+    <button id="tJump" type="button">Jump</button><button id="tBig" type="button">Big shot</button><button id="tLoad" type="button">Reload</button><button id="tDash" type="button">Dash</button><button id="tSword" type="button">Sword</button><button id="tFly" type="button" hidden>Fly</button><button id="tFire" type="button">Fire</button>
+  </div>
+  <button id="stop" type="button" aria-label="Pause"><s></s><s></s></button>
+
+  <section id="title">
+    <h1 aria-label="Final Call"><span>FINAL</span><span>CALL</span></h1>
+    <div class="pick bots" role="radiogroup" aria-label="Which robot"><button type="button" role="radio" data-b="night">Night Shift</button><button type="button" role="radio" data-b="shunter">Shunter 04</button></div>
+    <p id="botL"></p>
+    <div class="pick" role="radiogroup" aria-label="How hard"><button type="button" role="radio" data-d="easy">Easy</button><button type="button" role="radio" data-d="normal">Normal</button><button type="button" role="radio" data-d="hard">Hard</button></div>
+    <div class="two"><button id="go" class="main" type="button">Start</button><button id="see" type="button">Character room</button></div>
+    <p class="how keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move <kbd>Mouse</kbd> aim <kbd>Click</kbd> shoot <kbd>Space</kbd> jump<br><kbd>Q</kbd> sword <kbd>Shift</kbd> dash <kbd>F</kbd> fly <kbd>E</kbd> big shot <kbd>R</kbd> reload <kbd>V</kbd> change view</p>
+    <p class="how thumbs">Left thumb moves. Right thumb aims. Hold Fire to shoot.</p>
+    <p id="best"></p>
+  </section>
+  <p id="hint"><span class="how keys">Drag to look around. Scroll to come closer.</span><span class="how thumbs">Drag to look around. Pinch to come closer.</span></p>
+  <section id="room" aria-label="Character room">
+    <header><button id="roomX" type="button">Back</button><div><h2 id="roomN"></h2><p id="roomL"></p></div></header>
+    <div class="pick bots bar2" role="radiogroup" aria-label="Which character"><button type="button" role="radio" data-b="you">You</button><button type="button" role="radio" data-b="night">Night Shift</button><button type="button" role="radio" data-b="shunter">Shunter 04</button></div>
+    <div class="side bar2"><div id="looks" class="seg" role="group" aria-label="How it is drawn"></div><div id="stages" class="seg" role="group" aria-label="Where it stands"></div><div id="speeds" class="seg" role="group" aria-label="Speed"></div></div>
+    <dl id="read"><dt>Walking speed</dt><dd id="rSpeed"></dd><dt>Chest turn</dt><dd id="rTurn"></dd><dt>Arms lifted</dt><dd id="rArms"></dd><dt>Head turn</dt><dd id="rHead"></dd><dt>Core</dt><dd id="rCore"></dd><dt>Weight on each foot</dt><dd class="feet"><i id="rR"></i><i id="rL"></i></dd></dl>
+    <div id="moves" class="seg bar2" role="group" aria-label="Moves"></div>
+  </section>
+  <div id="veil"></div>
+  <section id="pause" class="sheet" hidden>
+    <h2>Paused</h2>
+    <button id="resume" class="main" type="button">Keep fighting</button>
+    <button id="restart" type="button">Start again</button>
+    <label>Aim speed <input id="sens" type="range" min="0.4" max="2" step="0.1" value="1"></label>
+    <button id="mute" type="button">Sound: on</button>
+    <button id="gfx" type="button">Graphics: automatic</button>
+    <button id="measure" type="button">Measure speed</button>
+    <button id="home" type="button">Leave</button>
+  </section>
+  <section id="speed" class="sheet" hidden>
+    <h2>Speed</h2><p id="timeT"></p><div id="time"></div><p id="timeS"></p>
+    <button id="timeGo" class="main" type="button">Measure again</button><button id="timeX" type="button">Back</button>
+  </section>
+  <section id="end" class="sheet" hidden>
+    <h2 id="endT"></h2><p id="endS"></p><dl id="stats"></dl>
+    <button id="again" class="main" type="button">Play again</button><button id="home2" type="button">Back to start</button>
+  </section>
+  <div id="load"><p>Opening the station</p><div class="bar"><b></b></div></div>
+</main>
+<script src="three.min.js"></script>
+<script src="look.js"></script>
+<script src="hero.js"></script>
+<script src="robot.js"></script>
+<script src="sound.js"></script>
+<script src="fx.js"></script>
+<script src="break.js"></script>
+<script src="crew.js"></script>
+<script src="bullet.js"></script>
+<script src="show.js"></script>
+<script src="game.js"></script>
+<script>Game.boot();</script>
+</body>
+</html>

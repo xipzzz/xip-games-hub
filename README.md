@@ -31,6 +31,14 @@ Lane Party is a related transforming-highway game (auto-drive, steer, coins and 
 
 A 3D plane race over the sea: three laps, five rivals, and flying low is faster. Tap the six blocks to raise the graphics, from flat shapes to clouds, a mirror sea and motion blur. Plain JavaScript with [three.js](https://threejs.org) (MIT), no build step.
 
+### Final Call · robot shooter
+
+| Game | Version | Pages | Home Wi-Fi |
+| --- | --- | --- | --- |
+| Final Call | 3D action | [Play](https://xipzzz.github.io/xip-games-hub/final-call/) | not on the Mini yet |
+
+A 3D fight against a giant robot in an old train station. Two robots, three levels, and a room to look at every move. About 45 MB to load, so a computer with a graphics chip and good Wi-Fi is best. Plain JavaScript with [three.js](https://threejs.org) (MIT), no build step.
+
 ### Ice Cream Sort
 
 | Game | Version | Pages | Home Wi-Fi |
