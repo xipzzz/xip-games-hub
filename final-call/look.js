@@ -3,17 +3,19 @@ const Look = (() => {
   const T = THREE, V3 = (x, y, z) => new T.Vector3(x, y, z), SUN = V3(0.5319128, 0.4255303, -0.7321152), SUNC = new T.Color(1, .52, .23), SUNK = 46; // one low evening sun, 25 degrees up
   const GAPS = '020031a00040208000060080200001000021e0220800008000082000820004240006210000000000200670840040001000002080402100000002040000048000400000a400780800001008400040020000b02800000000200c2000000000218e000010020c00880050000208000050010040880000000002818010000000000180300010020000a80100000008000001100008012080840c000000008000100048000001984050004040080002000200000000080000021000010001c14008000000240105002002000', GN = [26, 62]; // the roof as a grid of panes, 26 around and 62 along: 1 is a missing pane
   const gapBit = (i, j) => parseInt(GAPS[(i * 62 + j) >> 2], 16) >> (3 - (i * 62 + j) % 4) & 1;
+  const lite = typeof PHONE !== 'undefined' && PHONE; // a phone or tablet: smaller files, one cheaper set of steps, the same station and the same light
   const lib = {}, tex = {}, U = { time: { value: 0 }, refl: { value: null }, reflM: { value: new T.Matrix4() }, res: { value: new T.Vector2(1, 1) }, reflOn: { value: 0 }, gap: { value: null }, sq: { value: 2 }, room: { value: 0 }, sf: { value: new T.Vector4() }, gunS: { value: null }, gunM: { value: new T.Matrix4() } };
   let ren, scene, cam, sun, level = 2, scale = 1, W = 1, H = 1;
   // ---------- loading ----------
-  const TEX = ['light.jpg', ...['gun', 'props'].flatMap(n => [n + '_bc.jpg', n + '_orm.jpg', n + '_nrm.jpg', n + '_wear.jpg']), ...['floor', 'slab', 'brick', 'stone', 'ballast', 'wood', 'paint'].flatMap(n => ['t_' + n + '_c.jpg', 't_' + n + '_n.jpg', 't_' + n + '_r.jpg']), 't_glass.jpg', 't_wear.jpg', 't_wear2.jpg'];
+  const TEX = ['light.jpg', ...['props'].flatMap(n => [n + '_bc.jpg', n + '_orm.jpg', n + '_nrm.jpg', n + '_wear.jpg']), ...['floor', 'slab', 'brick', 'stone', 'ballast', 'wood', 'paint'].flatMap(n => ['t_' + n + '_c.jpg', 't_' + n + '_n.jpg', 't_' + n + '_r.jpg']), 't_glass.jpg', 't_wear.jpg', 't_wear2.jpg'];
   const KITPIC = n => ['_bc.jpg', '_orm.jpg', '_nrm.jpg', '_wear.jpg'].map(k => n + k); let fetchPic, fetchPack;
   const loadKit = n => lib[n] ? Promise.resolve() : Promise.all([...KITPIC(n).map(f => fetchPic(f)), fetchPack(n)]); // the other robot comes later, while you look at this one
   const load = async (step, bot) => {
-    let n = 0; const mine = [...TEX, ...KITPIC(bot)], all = mine.length + 8; let tick = x => { step(++n / all); return x; };
-    fetchPic = async f => { const t = await new T.TextureLoader().loadAsync(f); t.anisotropy = 8; if (/_bc|_c\.|light/.test(f)) t.colorSpace = T.SRGBColorSpace; if (/^t_/.test(f)) t.wrapS = t.wrapT = T.RepeatWrapping; if (f === 'light.jpg') { t.generateMipmaps = false; t.minFilter = T.LinearFilter; } tex[f.replace('.jpg', '')] = t; tick(); };
-    fetchPack = async f => { const r = await fetch(f + '.json'); if (!r.ok) throw Error(f); const j = await r.json(); tick(); const t = atob(j.z), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); const u = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); tick(); lib[f] = j.m.map(m => ({ ...m, geo: geometry(m, u) })); };
-    await Promise.all([...mine.map(fetchPic), ...[bot, 'gun', 'props', 'station'].map(fetchPack)]); tick = () => { };
+    let n = 0; const packs = [bot, 'props', 'station'], mine = [...TEX, ...KITPIC(bot)], all = mine.length + packs.length * 2; // The big rifle in front of your eyes is fetched only when you ask for that view with V. A phone has no V, so it never needs it.
+    let tick = x => { step(++n / all); return x; };
+    fetchPic = async f => { const t = await new T.TextureLoader().loadAsync((lite ? 'phone/' : 'web/') + f.replace('.jpg', '.webp')); t.anisotropy = lite ? /^t_(floor|slab)/.test(f) ? 4 : 2 : 8; if (/_bc|_c\.|light/.test(f)) t.colorSpace = T.SRGBColorSpace; if (/^t_/.test(f)) t.wrapS = t.wrapT = T.RepeatWrapping; if (f === 'light.jpg') { t.generateMipmaps = false; t.minFilter = T.LinearFilter; } tex[f.replace('.jpg', '')] = t; tick(); };
+    fetchPack = async f => { const r = await fetch((lite ? 'phone/' : 'web/') + f + '.json'); if (!r.ok) throw Error(f); const j = await r.json(); tick(); const t = atob(j.z), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); const u = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); tick(); lib[f] = j.m.map(m => ({ ...m, geo: geometry(m, u) })); };
+    await Promise.all([...mine.map(fetchPic), ...packs.map(fetchPack)]); tick = () => { };
   };
   const geometry = (m, b) => {
     const g = new T.BufferGeometry(), q = new Int16Array(b, m.p, m.n * 4), p = new Float32Array(m.n * 3); for (let i = 0; i < m.n; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = q[i * 4 + k] / 32767 * m.k + m.c[k];
@@ -22,7 +24,7 @@ const Look = (() => {
     if (m.uv === undefined) { const u = new Float32Array(m.n * 2); for (let i = 0; i < m.n; i++) { const x = Math.abs(nr[i * 4]), y = Math.abs(nr[i * 4 + 1]), z = Math.abs(nr[i * 4 + 2]); u[i * 2] = x > y && x >= z ? p[i * 3 + 2] : p[i * 3]; u[i * 2 + 1] = y >= x && y > z ? p[i * 3 + 2] : p[i * 3 + 1]; } g.setAttribute('uv', new T.BufferAttribute(u, 2)); } else g.setAttribute('uv', m.uf ? new T.BufferAttribute(new Float32Array(b, m.uv, m.n * 2), 2) : new T.BufferAttribute(new Uint16Array(b, m.uv, m.n * 2), 2, true));
     if (m.uv2 !== undefined) g.setAttribute('uv1', new T.BufferAttribute(new Uint16Array(b, m.uv2, m.n * 2), 2, true));
     if (m.col !== undefined) g.setAttribute('vl', new T.BufferAttribute(new Uint8Array(b, m.col, m.n * 4), 4, true));
-    if (m.w !== undefined) return corners(g, m, b);
+    if (m.L) { g.userData.L = m.L; g.setDrawRange(...m.L[0]); } if (m.w !== undefined) return corners(g, m, b);
     g.setIndex(new T.BufferAttribute(m.i32 ? new Uint32Array(b, m.i, m.t) : new Uint16Array(b, m.i, m.t), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   };
   // Every point of a painted part learns how far it is from the nearest outside corner. Big triangles get their own points for this, tiny ones count as corner.
@@ -152,15 +154,29 @@ float getShadow(sampler2D m,vec2 ms,float bias,float rad,vec4 sc){
   for(int i=0;i<22;i++){if(float(i)>=NP)break;vec2 o=vogel(i,NP,turn)*w;q+=step(c.z+dot(o,gr)-bias*1.5,unpackRGBAToDepth(texture2D(m,c.xy+o)));}
   return T*q/NP;}
 `;
+  // the phone's shadow: the same roof panes and the same map, with five looks and no second search for softness
+  const SHPL = T.ShaderChunk.shadowmap_pars_fragment.replace('float getShadow(', 'float getShadowPlain(') + '\n' + ROOF + `
+float gNL=1.;
+float getShadow(sampler2D m,vec2 ms,float bias,float rad,vec4 sc){
+  if(gNL<=0.)return 0.;float T=uRoom>.5?1.:roofT(vWw);if(T<=.03)return T;vec3 c=sc.xyz/sc.w;if(any(lessThan(c,vec3(0.)))||any(greaterThan(c,vec3(1.))))return T;
+  vec3 dx=dFdx(c),dy=dFdy(c);float det=dx.x*dy.y-dx.y*dy.x;vec2 gr=abs(det)<1e-13?vec2(0.):vec2(dy.y*dx.z-dx.y*dy.z,dx.x*dy.z-dy.x*dx.z)/det;gr*=min(1.,5./max(length(gr),1e-4));
+  float a=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),q=0.;vec2 r=vec2(cos(a),sin(a))/ms*1.25,o=r*.2;q+=step(c.z+dot(o,gr)-bias,unpackRGBAToDepth(texture2D(m,c.xy+o)));
+  for(int i=0;i<4;i++){q+=step(c.z+dot(r,gr)-bias,unpackRGBAToDepth(texture2D(m,c.xy+r)));r=vec2(-r.y,r.x);}return T*q*.2;}
+`;
   const EPAR = T.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = inverseTransformDirection( reflectVec, viewMatrix );', `reflectVec = inverseTransformDirection( reflectVec, viewMatrix );
 			if(uRoom<.5){vec3 bmn=vec3(-22.9,-1.2,-112.),bmx=vec3(22.9,20.6,14.2),bp=clamp(vWw,bmn+.05,bmx-.05),bt=max((bmx-bp)/reflectVec,(bmn-bp)/reflectVec);float bk=min(bt.x,min(bt.y,bt.z));reflectVec=normalize(bp+reflectVec*bk-vec3(0.,4.5,-7.));}`); // the room picture is stretched onto the hall's real walls, so reflections sit in the right place
   if (EPAR === T.ShaderChunk.envmap_physical_pars_fragment) console.warn('reflection patch missed');
   // a blast light that is off is skipped, instead of being worked out and adding nothing
   const LITE = '/*sun*/\n' + T.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'if(dot(pointLight.color,vec3(1.))>1e-4){getPointLightInfo( pointLight, geometryPosition, directLight );').replace(/(getPointLightInfo[\s\S]*?RE_Direct\([^;]*;)/, '$1}'); if (!LITE.includes('1e-4')) console.warn('light patch missed');
-  const worn = (s, o) => {
+  // Building a drawing program is slow, most of all on a phone. So the numbers of a material travel beside the program, so dozens of materials share a few programs.
+  const NUM = ['WS', 'WE', 'WR', 'WD', 'PT', 'RB', 'CL', 'PUX', 'PUY'], NUM0 = { WS: 2.4, WE: 0, WR: .06, WD: .006, PT: .6, RB: 0, CL: 1, PUX: 0, PUY: 0 };
+  const wear = (m, d) => { const k = {}; for (const n in d) if (!NUM.includes(n) && !(lite && n === 'WK_ED')) k[n] = d[n]; m.defines = { ...m.defines, ...k }; m.userData.num = Object.fromEntries(NUM.map(n => [n, { value: +(d[n] ?? NUM0[n]) }])); };
+  const NUMF = 'uniform float WS,WE,WR,WD,PT,uRB,uCL,PUX,PUY;\n#define RB uRB\n#define CL uCL\n';
+  const worn = (s, o, m) => {
+    for (const n of NUM) s.uniforms[n === 'RB' || n === 'CL' ? 'u' + n : n] = m.userData.num[n];
     Object.assign(s.uniforms, { sGap: U.gap, uSQ: U.sq, uSF: U.sf, uRoom: U.room, sGun: U.gunS, mGun: U.gunM, wA: { value: tex.t_wear }, wB: { value: tex.t_wear2 }, uT: U.time }); if (o.map) s.uniforms.wM = { value: o.map };
     s.vertexShader = WXV + s.vertexShader.replace('#include <begin_vertex>', WXV2);
-    s.fragmentShader = BAD + 'uniform float uRoom;\n' + WXF + 'float wxP=0.;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', WXM).replace('#include <envmap_physical_pars_fragment>', EPAR).replace('#include <shadowmap_pars_fragment>', SHP).replace('#include <lights_fragment_begin>', LITE).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>').replace('/*sun*/', '#if NUM_DIR_LIGHTS > 0\ngNL=dot(normal,directionalLights[0].direction);\n#endif\n').replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif(broken(gl_FragColor.rgb))gl_FragColor.rgb=vec3(.02);gl_FragColor.rgb=clamp(gl_FragColor.rgb,0.,60.);');
+    s.fragmentShader = NUMF + BAD + 'uniform float uRoom;\n' + (lite ? WXF.replace(/vec3 wxBump[\s\S]*$/, 'vec3 wxBump(vec3 p,vec3 n,float h){return n;}\n') : WXF) + 'float wxP=0.;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', WXM).replace('#include <envmap_physical_pars_fragment>', EPAR).replace('#include <shadowmap_pars_fragment>', lite ? SHPL : SHP).replace('#include <lights_fragment_begin>', LITE).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>').replace('/*sun*/', '#if NUM_DIR_LIGHTS > 0\ngNL=dot(normal,directionalLights[0].direction);\n#endif\n').replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif(broken(gl_FragColor.rgb))gl_FragColor.rgb=vec3(.02);gl_FragColor.rgb=clamp(gl_FragColor.rgb,0.,60.);');
   };
   const WK = (k, s = 2.4, e = .52, r = .06, d = .006, x = {}) => ({ WK: k, WS: s.toFixed(3), WE: e.toFixed(3), WR: r.toFixed(3), WD: d.toFixed(5), ...x });
   const KIND = { iron: WK(1, 2.0, .50, .06), ironc: WK(1, 2.0, .50, .06), roofm: WK(1, 2.6, .52, .10), trainA: WK(1, 2.6, .52, .12), trainB: WK(1, 2.6, .52, .12), dark: WK(1, 2.2, .46, .06), redp: WK(1, 1.8, .52, .07), yellow: WK(4, 1.7, 0, .06, .003), wood: WK(3, .9, .46, .03, .002), case1: WK(3, .8, .5, .05, .002), case2: WK(1, .8, .52, .05, .002), stone: WK(4, 3.1, .40, .08, .008), edge: WK(4, 3.1, .42, .08, .008), poster: WK(3, 1.6, .42, .06, .002), rail: WK(1, 1.6, 0, .06, .004, { WK_BARE: 1 }), brass: WK(5, .9, 0), brick: WK(2, 2.4, .5, .06, .006, { PT: '.600' }) };
@@ -168,9 +184,9 @@ float getShadow(sampler2D m,vec2 ms,float bias,float rad,vec4 sc){
   // The hall's soft light was worked out once by a slow, exact light program and saved as a picture. The sun itself stays live, so the robot can cast shadows.
   const baked = (o, kind) => {
     const m = new T.MeshStandardMaterial(o); if (kind === 'lm') { m.lightMap = tex.light; m.lightMap.channel = 1; m.lightMapIntensity = 4 * Math.PI; }
-    const wk = o.userData?.wear; m.defines = { ...m.defines, ...(wk || { WK: 0, WS: '2.4' }), ...(o.userData?.floor ? { WK_FLOOR: 1, PUX: (o.userData.pu?.[0] || 0).toFixed(3), PUY: (o.userData.pu?.[1] || 0).toFixed(3) } : {}) };
+    const wk = o.userData?.wear; wear(m, { ...(wk || { WK: 0, WS: '2.4' }), ...(o.userData?.floor ? { WK_FLOOR: 1, PUX: (o.userData.pu?.[0] || 0).toFixed(3), PUY: (o.userData.pu?.[1] || 0).toFixed(3) } : {}) });
     m.onBeforeCompile = s => {
-      worn(s, {});
+      worn(s, {}, m);
       if (kind === 'vc') { s.vertexShader = 'attribute vec4 vl;centroid varying vec4 vL;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=vl;'); s.fragmentShader = 'centroid varying vec4 vL;\n' + s.fragmentShader; }
       if (o.userData?.room) { // a lit room behind the glass: warm lamp pools, a dim floor and soft shapes, seen a little deeper than the pane
         s.vertexShader = 'varying vec3 vRp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRp=position;');
@@ -187,7 +203,7 @@ float rh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.5);}float rn(vec
       s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {float gl=max(max(reflectedLight.directSpecular.r,reflectedLight.directSpecular.g),reflectedLight.directSpecular.b),gm=mix(12.,.7,smoothstep(3.,14.,length(vViewPosition)));reflectedLight.directSpecular*=min(1.,gm/max(gl,1e-4));}
 `);
-      s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `${lite ? T.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '') : '#include <lights_fragment_maps>'}
         iblIrradiance=vec3(0.);${kind === 'vc' ? 'vec3 vli=pow(max(vL.rgb,vec3(0.)),vec3(2.2))*12.566*COOL;irradiance+=vli;' : 'vec3 vli=lightMapIrradiance;irradiance+=vli*(COOL-1.);'}
         float occ=clamp(dot(vli,vec3(.3,.5,.2))*.75,.0,1.);radiance*=mix(occ,1.,.15);
         ${o.userData?.floor ? `if(uOn>.5&&(wxP>.01||material.roughness<.98)){vec2 ru=gl_FragCoord.xy/uRes;ru.y=1.-ru.y;ru+=(normal-nonPerturbedNormal).xy*vec2(.10,.30);radiance=textureLod(uRefl,ru,material.roughness*6.5).rgb;}radiance*=1.+1.1*wxP;` : ''}`);
@@ -203,7 +219,7 @@ float rh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.5);}float rn(vec
     white: { color: 0xb8b3a6, roughness: .5 }, face: { color: 0xc9c3b4, roughness: .4, emissive: 0xfff0d6, emissiveIntensity: .62 }, lamp: { color: 0xfff0d0, roughness: .3, emissive: 0xffdca0, emissiveIntensity: 3.2 }, outg: { color: 0x8a8378, roughness: 1 }, brass: { color: 0xb07a30, roughness: .3, metalness: 1 }, board: { color: 0x080808, roughness: .6 }, case1: tiled('wood', .5, { color: new T.Color(.50, .24, .12), roughness: .8 }), case2: painted([.07, .15, .19], .8), plant: { color: 0x2c5a18, roughness: .7 }
   });
   const posters = () => {
-    const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const g = c.getContext('2d'), F = '"Barlow Condensed",sans-serif';
+    const c = document.createElement('canvas'); c.width = lite ? 1024 : 2048; c.height = c.width / 2; const g = c.getContext('2d'); g.scale(c.width / 2048, c.width / 2048); const F = '"Barlow Condensed",sans-serif';
     g.fillStyle = '#d8cba9'; g.fillRect(0, 0, 2048, 1024);
     [['#e9dfc2', '#b8321a', 'MIND THE', 'ROBOT', 'Please stand behind the yellow line.', 0], ['#17413b', '#f0dfae', 'NIGHT', 'TRAIN', 'Asleep by nine, seaside by six.', 1], ['#e2a03a', '#1b2a30', 'LOST', 'SOMETHING?', 'One spanner, very large. Ask at platform 4.', 2], ['#24506e', '#f4ead0', 'TEA', '& TOAST', 'Hot from the stand by platform 1.', 3]].forEach(([bg, fg, a, b, s, k], i) => {
       const x = i * 512 + 26, w = 460, y = 40, h = 944, m = x + w / 2; g.fillStyle = bg; g.fillRect(x, y, w, h); g.strokeStyle = fg; g.lineWidth = 8; g.strokeRect(x + 18, y + 18, w - 36, h - 36); g.fillStyle = fg; g.textAlign = 'center';
@@ -235,7 +251,7 @@ float rh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.5);}float rn(vec
   };
   let pane = () => false;
   const build = (canvas, sc) => {
-    scene = sc; ren = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false }); ren.toneMapping = T.NoToneMapping; ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false; ren.info.autoReset = false;
+    scene = sc; ren = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false }); ren.toneMapping = T.NoToneMapping; ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false; ren.info.autoReset = false; ren.debug.checkShaderErrors = /[?#&]check/.test(location.href); // asking each program for its errors makes the page wait for it
     // sky
     const sky = new T.Mesh(new T.SphereGeometry(700, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: SKY + 'varying vec3 d;void main(){gl_FragColor=vec4(skyc(normalize(d)),1.);}' })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
     // station
@@ -263,16 +279,18 @@ float rh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.5);}float rn(vec
     // sun
     const gd = new Uint8Array(GN[0] * GN[1]); for (let a = 0; a < GN[0]; a++) for (let j = 0; j < GN[1]; j++) gd[j * GN[0] + a] = gapBit(a, j) * 255; U.gap.value = new T.DataTexture(gd, GN[0], GN[1], T.RedFormat); U.gap.value.unpackAlignment = 1; U.gap.value.needsUpdate = true;
     sun = new T.DirectionalLight(SUNC, SUNK); sun.position.copy(SUN).multiplyScalar(90).add(V3(0, 4, -22)); sun.target.position.set(0, 4, -22); sun.castShadow = true; const c = sun.shadow.camera; c.up.set(0, 0, 1); fit(c, sun); sun.shadow.bias = .0004; sun.shadow.normalBias = .03; scene.add(sun, sun.target);
-    gunC.up.set(0, 1, 0); gunC.layers.set(5); gunR = new T.WebGLRenderTarget(1024, 1024, { minFilter: T.NearestFilter, magFilter: T.NearestFilter }); U.gunS.value = gunR.texture;
+    gunC.up.set(0, 1, 0); gunC.layers.set(5); gunR = new T.WebGLRenderTarget(lite ? 4 : 1024, lite ? 4 : 1024, { minFilter: T.NearestFilter, magFilter: T.NearestFilter }); U.gunS.value = gunR.texture;
     // room picture for shiny things
-    const cc = new T.WebGLCubeRenderTarget(level ? 512 : 256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }), cube = new T.CubeCamera(.3, 900, cc); cube.position.set(0, 4.5, -7); cube.children.forEach(k => { k.layers.enable(1); k.layers.enable(2); }); scene.add(cube); ren.shadowMap.needsUpdate = true; cube.update(ren, scene); scene.remove(cube); const pm = new T.PMREMGenerator(ren); scene.environment = pm.fromCubemap(cc.texture).texture; pm.dispose(); speckle();
+    const cc = new T.WebGLCubeRenderTarget(level && !lite ? 512 : 256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }), cube = new T.CubeCamera(.3, 900, cc); cube.position.set(0, 4.5, -7); cube.children.forEach(k => { k.layers.enable(1); k.layers.enable(2); }); scene.add(cube); ren.shadowMap.needsUpdate = true; const pm = new T.PMREMGenerator(ren), stand = []; { scene.environment = pm.fromScene(new T.Scene()).texture; for (let i = 0; i < (lite ? 3 : 4); i++) { const l = new T.PointLight(0, 0); stand.push(l); scene.add(l); } } /* stand-ins, so this picture uses the same programs as the game and they are built once */ ready(cube.children[0], cc); cube.update(ren, scene); scene.remove(cube, ...stand); scene.environment = pm.fromCubemap(cc.texture).texture; pm.dispose(); speckle();
     return { hall, S, mats };
   };
+  // ask for every program at once, so the chip's own workers can build them side by side
+  const ready = (c, to) => { ren.setRenderTarget(to); ren.compile(scene, c); ren.setRenderTarget(null); };
   // ---------- the bright room, where you look at the robots ----------
   let room = null; const kept = [];
   const roomBuild = () => {
-    const g = new T.Group(), BG = new T.Color(1.32, 1.36, 1.38), F = new T.MeshStandardMaterial({ color: 0xd4d8da, roughness: .82, metalness: 0 }); F.defines = { ...F.defines, WK: 0, WS: '2.4' };
-    F.onBeforeCompile = s => { worn(s, {}); s.uniforms.uBg = { value: BG }; s.fragmentShader = 'uniform vec3 uBg;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `{vec2 q=vWw.xz-vec2(0.,-21.);float r=length(q),a=atan(q.x,q.y)*57.29578,w=fwidth(r),wa=fwidth(q.x)+fwidth(q.y);
+    const g = new T.Group(), BG = new T.Color(1.32, 1.36, 1.38), F = new T.MeshStandardMaterial({ color: 0xd4d8da, roughness: .82, metalness: 0 }); wear(F, { WK: 0, WS: '2.4' });
+    F.onBeforeCompile = s => { worn(s, {}, F); s.uniforms.uBg = { value: BG }; s.fragmentShader = 'uniform vec3 uBg;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `{vec2 q=vWw.xz-vec2(0.,-21.);float r=length(q),a=atan(q.x,q.y)*57.29578,w=fwidth(r),wa=fwidth(q.x)+fwidth(q.y);
       float l=1.-smoothstep(w*.5,w*1.5+.01,abs(r-6.2)-.012);l=max(l,(1.-smoothstep(w*.5,w*1.5+.01,abs(r-9.4)-.008))*.6);float tk=abs(mod(a+7.5,15.)-7.5)*r/57.3;l=max(l,(1.-smoothstep(.01,.02+wa*.6,tk))*step(6.2,r)*step(r,6.55));l=max(l,(1.-smoothstep(.012,.02+wa*.6,min(abs(q.x),abs(q.y))))*step(9.4,r)*step(r,10.4)*.8);
       outgoingLight=mix(outgoingLight,outgoingLight*.30,l*.75);outgoingLight=mix(outgoingLight,uBg,smoothstep(11.,34.,r));}\n#include <opaque_fragment>`); }; F.customProgramCacheKey = () => 'room';
     const floor = new T.Mesh(new T.CircleGeometry(60, 64).rotateX(-Math.PI / 2), F); floor.position.set(0, -1.1, -21); floor.receiveShadow = true; floor.layers.set(2); const dome = new T.Mesh(new T.SphereGeometry(300, 24, 16), new T.MeshBasicMaterial({ side: T.BackSide, depthWrite: false })); dome.material.color.copy(BG); dome.renderOrder = -9; dome.frustumCulled = false; g.add(floor, dome); g.visible = false; scene.add(g);
@@ -285,9 +303,9 @@ float rh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.5);}float rn(vec
     sun.shadow.camera.up.set(0, 0, 1); fit(sun.shadow.camera, sun, bright); stale = true; };
   const fixSeam = g => { const i = g.index.array, u = g.attributes.uv.array; const seen = new Map(), add = {}; let n = g.attributes.position.count; const extra = []; for (let k = 0; k < i.length; k += 3) { const m = Math.max(u[i[k] * 2], u[i[k + 1] * 2], u[i[k + 2] * 2]); for (let j = 0; j < 3; j++) { const v = i[k + j]; if (m - u[v * 2] > .5) { if (!seen.has(v)) { seen.set(v, n++); extra.push(v); } i[k + j] = seen.get(v); } } } if (!extra.length) return; for (const [nm, a] of Object.entries(g.attributes)) { const s = a.itemSize, A = new Float32Array(n * s); for (let v = 0; v < a.count; v++) for (let c = 0; c < s; c++) A[v * s + c] = a.getComponent(v, c); extra.forEach((v, q) => { for (let c = 0; c < s; c++) A[(a.count + q) * s + c] = a.getComponent(v, c) + (nm === 'uv' && c === 0 ? 1 : 0); }); g.setAttribute(nm, new T.BufferAttribute(A, s)); } };
   const SK = { shunter: WK(1, 3.2, .66, .13, .012, { WK_MAP: 1, WK_ED: 1 }), robot: WK(1, 3.2, .53, .13, .010, { WK_MAP: 1, WK_ED: 1, RB: '.34', CL: '.25' }), gun: WK(1, 4.4, .50, .06, .0003, { WK_MAP: 1, WK_ED: 1, WK_GUN: 1, RB: '.14' }), props: WK(1, 1.8, .54, .07, .008, { WK_MAP: 1, WK_ED: 1 }) };
-  const solid = n => { const m = new T.MeshStandardMaterial({ map: tex[n + '_bc'], normalMap: tex[n + '_nrm'], roughnessMap: tex[n + '_orm'], metalnessMap: tex[n + '_orm'], aoMap: tex[n + '_orm'], roughness: 1, metalness: 1, envMapIntensity: n === 'robot' ? 2.2 : 1.6 }); m.defines = { ...m.defines, ...SK[n] }; m.onBeforeCompile = s => worn(s, { map: tex[n + '_wear'] }); m.customProgramCacheKey = () => 'solid' + n; const c = m.clone; m.clone = () => { const k = solid(n); k.color.copy(m.color); return k; }; return m; };
+  const solid = n => { const m = new T.MeshStandardMaterial({ map: tex[n + '_bc'], normalMap: tex[n + '_nrm'], roughnessMap: tex[n + '_orm'], metalnessMap: tex[n + '_orm'], aoMap: tex[n + '_orm'], roughness: 1, metalness: 1, envMapIntensity: n === 'robot' ? 2.2 : 1.6 }); wear(m, SK[n]); m.onBeforeCompile = s => worn(s, { map: tex[n + '_wear'] }, m); m.customProgramCacheKey = () => 'solid'; const c = m.clone; m.clone = () => { const k = solid(n); k.color.copy(m.color); return k; }; return m; };
   // the same worn paint and steel for the hero's armour. Its colour, polish and metal come from the corners of the shapes, not from a picture.
-  const armour = () => { const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: 2 }); m.defines = { ...m.defines, ...WK(1, .46, .40, .0060, .00016, { WK_ED: 1, RB: '.95', CL: '.0' }) }; m.onBeforeCompile = s => { worn(s, {}); s.vertexShader = 'attribute vec2 rm;varying vec2 vRm;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvRm=rm;vWw=(modelMatrix*vec4(transformed,1.)).xyz;'); s.fragmentShader = 'varying vec2 vRm;\n' + s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor=vRm.x;metalnessFactor=vRm.y;'); }; m.customProgramCacheKey = () => 'armour'; return m; };
+  const armour = () => { const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: 2 }); wear(m, WK(1, .46, .40, .0060, .00016, { WK_ED: 1, RB: '.95', CL: '.0' })); m.onBeforeCompile = s => { worn(s, {}, m); s.vertexShader = 'attribute vec2 rm;varying vec2 vRm;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvRm=rm;vWw=(modelMatrix*vec4(transformed,1.)).xyz;'); s.fragmentShader = 'varying vec2 vRm;\n' + s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor=vRm.x;metalnessFactor=vRm.y;'); }; m.customProgramCacheKey = () => 'armour'; return m; };
   const glow = (c, k) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) });
   // ---------- the picture ----------
   const fs = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', M = (f, un, o) => new T.ShaderMaterial({ vertexShader: fs, fragmentShader: 'varying vec2 u;' + f, uniforms: un, depthTest: false, depthWrite: false, ...o });
@@ -316,6 +334,7 @@ float sunAt(vec3 q){vec4 c=sm*vec4(q,1.);float lit=1.;if(c.x>0.&&c.x<1.&&c.y>0.&
       for(int i=0;i<18;i++){float t=(float(i)+j)/18.;t=L*t*(.30+.70*t);vec3 q=eye+d*t;if(q.z>15.||q.y>21.5)break;float lit=sunAt(q);if(lit>0.)s+=lit*dustAt(q)*(t-prev);prev=t;}
       float g=.62,c=dot(d,vec3(${SUN.x},${SUN.y},${SUN.z})),ph=(1.-g*g)/pow(1.+g*g-2.*g*c,1.5);float haze=1.-exp(-L*.0052);
       gl_FragColor=vec4(vec3(1.,.53,.24)*s*.036*(.40+ph*.62)+vec3(.27,.29,.42)*haze*.34,haze);}`, { sGap: U.gap, fog: tv(cloud), dep: tv(null), sh: tv(null), pi: tv(new T.Matrix4()), vw: tv(new T.Matrix4()), sm: tv(null), eye: tv(new T.Vector3()), tm: U.time });
+  if (lite) { const a = beams.fragmentShader; beams.fragmentShader = a.replaceAll('18', '10').replace(/,b=texture\(fog[^;]*;float k=a\*\.62\+b\*\.38;/, ';float k=a;'); if (beams.fragmentShader === a) console.warn('dust patch missed'); }
   // smooth the grain, but never across an edge: the haze number in .a says how far away each dot is
   const blur = M(`uniform sampler2D a;uniform vec2 d;void main(){vec4 m=texture2D(a,u);vec3 c=m.rgb*.28;float w=.28;for(int i=0;i<4;i++){float o=i==0?1.:i==1?-1.:i==2?2.:-2.;vec4 q=texture2D(a,u+d*o);float k=(abs(o)<1.5?.23:.15)*exp(-abs(q.a-m.a)*70.);c+=q.rgb*k;w+=k;}gl_FragColor=vec4(c/w,m.a);}`, { a: tv(null), d: v2() });
   // A few hundred specks. They are placed along the sunbeams and float slowly, and each one asks the same question as the air: am I in the sun?
@@ -346,6 +365,7 @@ float sunAt(vec3 q){vec4 c=sm*vec4(q,1.);float lit=1.;if(c.x>0.&&c.x<1.&&c.y>0.&
       c=film(c);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.10-grey*.75);c*=mix(vec3(.88,.985,1.17),vec3(1.06,1.0,.92),smoothstep(.06,.55,l));c=mix(c,c*c*(3.-2.*c),.22);
       c*=1.-smoothstep(.10,.75,r2)*mix(.42,.10,room);c=mix(c,vec3(.62,.05,.02)*(.35+l),smoothstep(.10,.55,r2)*hurt*.85);
       c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c,dot(c,vec3(.299,.587,.114)));}`, { a: tv(null), b: tv(null), g: tv(null), dep: tv(null), pi: tv(new T.Matrix4()), hr: v2(), tm: U.time, hurt: tv(0), flash: tv(0), grey: tv(0), asp: tv(1), room: U.room, px: v2() });
+  if (lite) { const a = last.fragmentShader; last.fragmentShader = a.replace('vec4 s=dust();', 'vec4 s=dust1(hz(u));').replace('vec3(pic(u+ca).r,pic(u).g,pic(u-ca).b)', 'pic(u)'); if (last.fragmentShader === a) console.warn('film patch missed'); }
   // Smooth the stairs on edges: find an edge, walk along it to both ends, and blend by how far this dot is from the nearest end.
   const smooth = M(`uniform sampler2D a;uniform vec2 px;
     float Y(vec2 p){return textureLod(a,p,0.).a;}
@@ -359,6 +379,7 @@ float sunAt(vec3 q){vec4 c=sm*vec4(q,1.);float lit=1.;if(c.x>0.&&c.x<1.&&c.y>0.&
       float q1=h?u.x-p1.x:u.y-p1.y,q2=h?p2.x-u.x:p2.y-u.y,d=min(q1,q2);bool ok=((q1<q2?d1:d2)<0.)!=(M-mid<0.);float o=ok?.5-d/(q1+q2):0.;
       float av=(2.*(N+S+E+W)+NE+NW+SE+SW)/12.,sb=smoothstep(0.,1.,clamp(abs(av-M)/rg,0.,1.));o=max(o,sb*sb*.60);
       gl_FragColor=textureLod(a,u+(h?vec2(0.,1.):vec2(1.,0.))*sd*len*o,0.);}`, { a: tv(null), px: v2() });
+  if (lite) smooth.fragmentShader = smooth.fragmentShader.replace('{gl_FragColor=m;return;}', '{gl_FragColor=vec4(m.rgb,1.);return;}').replace(/(\*sd\*len\*o,0\.\));}$/, '$1;gl_FragColor.a=1.;}'); // the last step on a phone goes straight to the page
   // Then stretch the picture to the real dots of the screen with a curve, not blocks, and put back a little bite. The film grain goes on last.
   const show = M(`uniform sampler2D a;uniform vec2 px,sz;uniform float tm,bite;
     void main(){vec2 p=u*sz,t=floor(p-.5)+.5,f=p-t,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,A=(t-1.)*px,B=(t+w2/w)*px,C=(t+2.)*px;
@@ -386,15 +407,17 @@ float sunAt(vec3 q){vec4 c=sm*vec4(q,1.);float lit=1.;if(c.x>0.&&c.x<1.&&c.y>0.&
   const RT = (w, h, o = {}) => new T.WebGLRenderTarget(Math.max(2, w | 0), Math.max(2, h | 0), { type: T.HalfFloatType, depthBuffer: false, ...o });
   const LV = [{ ms: 2, refl: 0, sh: 2048 }, { ms: 4, refl: .33, sh: 2048 }, { ms: 4, refl: .5, sh: 2048 }];
   const size = (w, h, dpr) => {
-    W = w; H = h; const L = LV[level], full = Math.min(dpr, 2, Math.sqrt(5.4e6 / (w * h))), k = Math.min(full, Math.sqrt([1.3e6, 1.9e6, 3.4e6][level] / (w * h)) * scale), pw = Math.round(w * k), ph = Math.round(h * k); ren.setPixelRatio(1); ren.setSize(Math.round(w * full), Math.round(h * full), false); [rt, rr, v1, v22, s1, s2, ...bl].forEach(t => t && t.dispose()); if (rt) rt.depthTexture.dispose();
-    const dt = new T.DepthTexture(pw, ph, T.UnsignedIntType); rt = RT(pw, ph, { depthBuffer: true, depthTexture: dt, samples: Math.min(L.ms, most) }); rr = L.refl ? RT(pw * L.refl, ph * L.refl, { depthBuffer: true, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }) : null; v1 = RT(pw / 2, ph / 2); v22 = RT(pw / 2, ph / 2); last.uniforms.hr.value.set(v1.width, v1.height); s1 = RT(pw, ph, { type: T.UnsignedByteType }); s2 = RT(pw, ph, { type: T.UnsignedByteType }); smooth.uniforms.px.value.set(1 / pw, 1 / ph); show.uniforms.px.value.set(1 / pw, 1 / ph); show.uniforms.sz.value.set(pw, ph); show.uniforms.bite.value = k < full * .98 ? .45 : .18; bl = []; let a = pw, b = ph; for (let i = 0; i < 6; i++) { a /= 2; b /= 2; bl.push(RT(a, b)); }
+    W = w; H = h; const L = LV[level], phone = Math.min(dpr, Math.sqrt(scale * 1e6 / (w * h))), full = lite ? phone : Math.min(dpr, 2, Math.sqrt(5.4e6 / (w * h))), k = lite ? phone : Math.min(full, Math.sqrt([1.3e6, 1.9e6, 3.4e6][level] / (w * h)) * scale), air = lite ? 3 : 2, pw = Math.round(w * k), ph = Math.round(h * k); ren.setPixelRatio(1); ren.setSize(Math.round(w * full), Math.round(h * full), false); [rt, rr, v1, v22, s1, s2, ...bl].forEach(t => t && t.dispose()); if (rt) rt.depthTexture.dispose();
+    const dt = new T.DepthTexture(pw, ph, T.UnsignedIntType); rt = RT(pw, ph, { depthBuffer: true, depthTexture: dt, samples: Math.min(L.ms, most) }); rr = L.refl ? RT(pw * L.refl, ph * L.refl, { depthBuffer: true, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }) : null; v1 = RT(pw / air, ph / air); v22 = RT(pw / air, ph / air); last.uniforms.hr.value.set(v1.width, v1.height); s1 = RT(pw, ph, { type: T.UnsignedByteType }); s2 = lite ? null : RT(pw, ph, { type: T.UnsignedByteType }); smooth.uniforms.px.value.set(1 / pw, 1 / ph); show.uniforms.px.value.set(1 / pw, 1 / ph); show.uniforms.sz.value.set(pw, ph); show.uniforms.bite.value = k < full * .98 ? .45 : .18; bl = []; let a = pw, b = ph; for (let i = 0; i < (lite ? 5 : 6); i++) { a /= 2; b /= 2; bl.push(RT(a, b)); }
     if (cr) cineSize();
     U.res.value.set(pw, ph); U.refl.value = rr && rr.texture; U.reflOn.value = rr ? 1 : 0; U.sq.value = level; last.uniforms.asp.value = w / h;
-    const s = L.sh; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    const s = lite ? 1024 : L.sh; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   };
-  const mc = new T.PerspectiveCamera(), clip = [new T.Plane(V3(0, 1, 0), .02)]; let odd = 0, most = 4;
+  const mc = new T.PerspectiveCamera(), clip = new T.Plane(), q4 = new T.Vector4(); let odd = 0, most = 4;
   const mirror = c => { // the same view from under the floor
-    mc.projectionMatrix.copy(c.projectionMatrix); mc.projectionMatrixInverse.copy(c.projectionMatrixInverse); const R = new T.Matrix4().makeScale(1, -1, 1); mc.matrixWorld.multiplyMatrices(R, c.matrixWorld); const F = new T.Matrix4().makeScale(1, -1, 1); mc.matrixWorld.multiply(F); mc.matrixWorldInverse.copy(mc.matrixWorld).invert(); mc.matrixAutoUpdate = false; mc.matrixWorldAutoUpdate = false; mc.layers.set(0); };
+    mc.projectionMatrix.copy(c.projectionMatrix); mc.projectionMatrixInverse.copy(c.projectionMatrixInverse); const R = new T.Matrix4().makeScale(1, -1, 1); mc.matrixWorld.multiplyMatrices(R, c.matrixWorld); const F = new T.Matrix4().makeScale(1, -1, 1); mc.matrixWorld.multiply(F); mc.matrixWorldInverse.copy(mc.matrixWorld).invert(); mc.matrixAutoUpdate = false; mc.matrixWorldAutoUpdate = false; mc.layers.set(0);
+    // tilt the near side of the view so it lies on the floor: nothing below the floor gets in, and the mirror can use the same programs as the eye
+    clip.normal.set(0, 1, 0); clip.constant = .02; clip.applyMatrix4(mc.matrixWorldInverse); const e = mc.projectionMatrix.elements, n = clip.normal, d = clip.constant; q4.set((Math.sign(n.x) + e[8]) / e[0], (Math.sign(n.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); const k = 2 / (n.x * q4.x + n.y * q4.y + n.z * q4.z + d * q4.w); e[2] = n.x * k; e[6] = n.y * k; e[10] = n.z * k + 1; e[14] = d * k; mc.projectionMatrixInverse.copy(mc.projectionMatrix).invert(); };
   // ---------- fewer triangles ----------
   // Corners that sit closer together than about one dot of the screen are pulled into one, and triangles that become empty are dropped.
   // Each shape then holds up to three lists in one buffer: near, far away, and a plain one for shadows and the floor mirror.
@@ -415,10 +438,12 @@ float sunAt(vec3 q){vec4 c=sm*vec4(q,1.);float lit=1.;if(c.x>0.&&c.x<1.&&c.y>0.&
     o.userData.plain = plain; const g = o.geometry, use = r => g.setDrawRange(r[0], r[1]); use(main); o.onBeforeRender = (r, s, c) => use(c === mc || c === gunC ? plain : farBot && far ? far : main); o.onAfterRender = o.onAfterShadow = () => use(main); o.onBeforeShadow = () => use(plain); };
   // how far can your eyes ever get from this spot? You stay on the front platform, so far things never need their small bevels.
   const away = (x, y, z) => Math.hypot(Math.max(0, Math.abs(x) - 20.4), Math.max(0, y - 3.4, .4 - y), Math.max(0, -3 - z));
-  const slim = bot => { for (const o of bot) lists(o, thin(o.geometry, [() => .0035, () => .009, () => .018])); };
-  const lighten = (bot, gunMeshes) => {
+  const slim = bot => { for (const o of bot) if (lite) { const L = o.geometry.userData.L; if (L) lists(o, [L[0], null, L[1]]); } else lists(o, thin(o.geometry, [() => .0035, () => .009, () => .018])); };
+  const thinGun = L => { for (const o of L) lists(o, thin(o.geometry, [null, () => .016]).toSpliced(1, 0, null)); };
+  const lighten = bot => {
+    if (lite) return slim(bot); // already done when the phone's files were made
     for (const o of halls) { const k = o.name; if (['brickr', 'mortar', 'brick', 'city', 'floor', 'slab', 'yellow', 'ballast', 'outg'].includes(k)) continue; lists(o, thin(o.geometry, [(x, y, z) => { const d = away(x, y, z); return d < 5 ? 0 : d * SMALL; }, (x, y, z) => Math.max(.010, away(x, y, z) * SMALL * 2)]).toSpliced(1, 0, null)); }
-    slim(bot); for (const o of gunMeshes) lists(o, thin(o.geometry, [null, () => .016]).toSpliced(1, 0, null)); };
+    slim(bot); };
   const SMALL = 8.5e-4;
   // ---------- the sun's shadow map ----------
   // The station never moves, so its shadows are drawn once and kept. Each picture starts from that copy and only adds the robot and flying things.
@@ -431,15 +456,15 @@ float sunAt(vec3 q){vec4 c=sm*vec4(q,1.);float lit=1.;if(c.x>0.&&c.x<1.&&c.y>0.&
   const sunMap = () => { if (!clear0) { clear0 = ren.clear.bind(ren); ren.clear = (...a) => { if (blit && ren.getRenderTarget() === sun.shadow.map) { blit = false; copyMap(still, sun.shadow.map); } else clear0(...a); }; } if (stale) keepStill(); ren.shadowMap.needsUpdate = blit = true; };
   // One picture is made in these steps. They are kept apart so that each one can be timed on its own.
   const run = {
-    mirror: c => { mirror(c); ren.clippingPlanes = clip; ren.setRenderTarget(rr); ren.clear(); const e = scene.matrixWorldAutoUpdate; ren.render(scene, mc); ren.clippingPlanes = []; scene.matrixWorldAutoUpdate = e; },
+    mirror: c => { mirror(c); ren.setRenderTarget(rr); ren.clear(); const e = scene.matrixWorldAutoUpdate; ren.render(scene, mc); scene.matrixWorldAutoUpdate = e; },
     hall: (c, to = rt) => { c.layers.enable(1); c.layers.enable(2); ren.setRenderTarget(to); ren.clear(); ren.render(scene, c); },
     dust: (c, to = v1) => { const B = beams.uniforms; B.dep.value = rt.depthTexture; B.sh.value = sun.shadow.map && sun.shadow.map.texture; B.sm.value = sun.shadow.matrix; B.pi.value.copy(c.projectionMatrixInverse); B.vw.value.copy(c.matrixWorld); B.eye.value.setFromMatrixPosition(c.matrixWorld); quad(beams, to); },
     blur: () => { blur.uniforms.a.value = v1.texture; blur.uniforms.d.value.set(1 / v1.width, 0); quad(blur, v22); blur.uniforms.a.value = v22.texture; blur.uniforms.d.value.set(0, 1 / v1.height); quad(blur, v1); },
     glow: pic => { first.uniforms.a.value = pic.texture; first.uniforms.px.value.set(.5 / rt.width, .5 / rt.height); quad(first, bl[0]); for (let i = 1; i < bl.length; i++) { down.uniforms.a.value = bl[i - 1].texture; down.uniforms.px.value.set(1 / bl[i - 1].width, 1 / bl[i - 1].height); quad(down, bl[i]); }
       ren.autoClear = false; for (let i = bl.length - 1; i > 0; i--) { up.uniforms.a.value = bl[i].texture; up.uniforms.px.value.set(1 / bl[i].width, 1 / bl[i].height); quad(up, bl[i - 1]); } ren.autoClear = true; },
     film: (c, pic, to = s1) => { last.uniforms.a.value = pic.texture; last.uniforms.b.value = v1.texture; last.uniforms.dep.value = rt.depthTexture; last.uniforms.px.value.set(1 / rt.width, 1 / rt.height); last.uniforms.pi.value.copy(c.projectionMatrixInverse); last.uniforms.g.value = bl[0].texture; quad(last, to); },
-    edges: () => { smooth.uniforms.a.value = s1.texture; quad(smooth, s2); },
-    show: () => { show.uniforms.a.value = s2.texture; quad(show, null); } };
+    edges: () => { smooth.uniforms.a.value = s1.texture; quad(smooth, lite ? null : s2); }, // a phone stretches the finished picture itself, for free
+    show: () => { if (lite) return; show.uniforms.a.value = s2.texture; quad(show, null); } };
   let bots = null; const eyeP = V3();
   const draw = (c, dt) => {
     const t0 = performance.now(); cam = c; c.updateMatrixWorld(); U.time.value += dt; ren.info.reset(); gunShadow(); if (bots) farBot = !cine.on && c.getWorldPosition(eyeP).distanceTo(bots.position) > 14; if (level > 1 || (odd ^= 1) === 1) sunMap();
@@ -455,5 +480,5 @@ float sunAt(vec3 q){vec4 c=sm*vec4(q,1.);float lit=1.;if(c.x>0.&&c.x<1.&&c.y>0.&
   // How long does the graphics chip really need for one picture? Put a flag in its queue and see when it gets there.
   let flag = 0, busy = 0;
   const clock = t0 => { if (flag) return; const g = ren.getContext(), f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!f) return; g.flush(); flag = 1; const see = () => { if (g.isContextLost()) { flag = 0; return; } if (g.getSyncParameter(f, g.SYNC_STATUS) !== g.SIGNALED && performance.now() - t0 < 1500) return setTimeout(see, 1); g.deleteSync(f); flag = 0; busy = performance.now() - t0; }; setTimeout(see, 1); };
-  return { stage, get bright() { return !!U.room.value; }, load, loadKit, slim, build, cine, run, gunShadow, sunMap, measure, get most() { return most; }, set most(v) { most = v; }, lighten: (b, r, g) => { bots = r; lighten(b, g); }, stale: () => { stale = true; }, get rt() { return rt; }, get all() { return { v1, v22, s1, s2, sun, slowShot }; }, baked, pane: (i, j, on) => pane(i, j, on), rifle, solid, armour, glow, size, draw, lib, tex, SUN, U, fx: last.uniforms, get ren() { return ren; }, get busy() { return busy; }, get dots() { return rt ? [rt.width, rt.height] : [0, 0]; }, get level() { return level; }, set level(v) { level = v; }, get scale() { return scale; }, set scale(v) { scale = v; }, get sun() { return sun; } };
+  return { lite, ready: c => ready(c, rt), stage, get bright() { return !!U.room.value; }, load, loadKit, slim, build, cine, run, gunShadow, sunMap, measure, get most() { return most; }, set most(v) { most = v; }, thinGun, lighten: (b, r) => { bots = r; lighten(b); }, stale: () => { stale = true; }, get rt() { return rt; }, get all() { return { v1, v22, s1, s2, sun, slowShot }; }, baked, pane: (i, j, on) => pane(i, j, on), rifle, solid, armour, glow, size, draw, lib, tex, SUN, U, fx: last.uniforms, get ren() { return ren; }, get busy() { return busy; }, get dots() { return rt ? [rt.width, rt.height] : [0, 0]; }, get level() { return level; }, set level(v) { level = v; }, get scale() { return scale; }, set scale(v) { scale = v; }, get sun() { return sun; } };
 })();

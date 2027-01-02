@@ -18,7 +18,7 @@ const FX = (() => {
     p.g.instanceCount = n; [p.a, p.c, p.d].forEach(x => { x.clearUpdateRanges(); x.addUpdateRange(0, Math.max(4, n * 4)); x.needsUpdate = true; });
   };
   const build = sc => {
-    scene = sc; hot = pool(900, true); soft = pool(420, false); for (let i = 0; i < 3; i++) { const l = new T.PointLight(0xffffff, 0, 34, 1.6); l.userData = { k: 0, d: 8 }; scene.add(l); lights.push(l); }
+    scene = sc; hot = pool(900, true); soft = pool(420, false); for (let i = 0; i < (Look.lite ? 2 : 3); i++) { const l = new T.PointLight(0xffffff, 0, 34, 1.6); l.userData = { k: 0, d: 8 }; scene.add(l); lights.push(l); }
     // scorch marks on the robot and floor
     const g = new T.PlaneGeometry(1, 1), mk = (f, bl) => new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, blending: bl, uniforms: { k: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float k;varying vec2 u;void main(){' + f + '}' });
     marks = Array.from({ length: 46 }, () => { const m = new T.Mesh(g, mk('float r=length(u)*(1.+.22*sin(atan(u.y,u.x)*7.+u.x*4.));float b=smoothstep(1.,.25,r),h=smoothstep(.55,0.,r)*k;gl_FragColor=vec4(vec3(9.,3.6,1.)*h*h,b*.82);', T.NormalBlending)); m.visible = false; m.renderOrder = 3; return m; });

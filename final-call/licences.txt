@@ -6,6 +6,7 @@ Outside code and models in this folder
 - three.js (three.min.js). Copyright 2010-2023 Three.js Authors. MIT License.
 - Kit Seven's face, hair and body start from "Vita", a VRoid Studio sample model that pixiv released under CC0.
 - The way Kit Seven runs was studied from X Bot, a Mixamo character. That character is not in this folder.
+- Kit Seven's sprint and knockout use motions from the "Universal Animation Library" by Quaternius, released under CC0.
 
 MIT License
 
